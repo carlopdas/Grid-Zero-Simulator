@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { motion } from "framer-motion"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -215,6 +215,8 @@ export function GridZeroDashboard() {
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('pv-bess')
   const [results, setResults] = useState<SimulationResults>(emptyResults)
   const [isSimulating, setIsSimulating] = useState(false)
+  const simulationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const simulationRequestRef = useRef(0)
 
   const handleProjectLoad = (project: Project) => {
     setProjectId(project.id)
@@ -242,9 +244,14 @@ export function GridZeroDashboard() {
   }
 
   const runSimulation = useCallback(() => {
+    if (simulationTimerRef.current) {
+      clearTimeout(simulationTimerRef.current)
+    }
+
+    const requestId = ++simulationRequestRef.current
     setIsSimulating(true)
-    
-    setTimeout(() => {
+
+    simulationTimerRef.current = setTimeout(() => {
       const simulationResults = runGridZeroSimulation({
         consumption,
         generation,
@@ -254,13 +261,25 @@ export function GridZeroDashboard() {
         tariff,
         analysisMode
       })
-      setResults(simulationResults)
-      setIsSimulating(false)
+
+      // Ignore a stale calculation if inputs changed while it was running.
+      if (requestId === simulationRequestRef.current) {
+        setResults(simulationResults)
+        setIsSimulating(false)
+      }
+      simulationTimerRef.current = null
     }, 200)
   }, [consumption, generation, windowClipping, battery, generator, tariff, analysisMode])
 
   useEffect(() => {
     runSimulation()
+
+    return () => {
+      if (simulationTimerRef.current) {
+        clearTimeout(simulationTimerRef.current)
+        simulationTimerRef.current = null
+      }
+    }
   }, [runSimulation])
 
   useEffect(() => {
