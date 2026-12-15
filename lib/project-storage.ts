@@ -4,7 +4,8 @@ import {
   BatteryConfig, 
   GeneratorConfig, 
   TariffConfig, 
-  AnalysisMode 
+  AnalysisMode,
+  BatteryCatalogEntry,
 } from './grid-zero-types'
 
 export interface Project {
@@ -19,6 +20,7 @@ export interface Project {
   tariff: TariffConfig
   analysisMode: AnalysisMode
   windowClipping: number
+  customBatteries?: BatteryCatalogEntry[]
 }
 
 const STORAGE_KEY = 'grid-zero-projects'
@@ -37,6 +39,7 @@ export function withDefaults(project: Project): Project {
   const generation = legacy.generation
   return {
     ...project,
+    customBatteries: project.customBatteries ?? [],
     consumption: {
       ...consumption!,
       hourlyProfile: oldHourly,

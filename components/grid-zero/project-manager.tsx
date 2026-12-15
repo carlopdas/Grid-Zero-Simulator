@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Project, getAllProjects, saveProject, deleteProject, createNewProject, withDefaults } from "@/lib/project-storage"
+import { readCustomBatteries, replaceCustomBatteries } from "@/lib/battery-catalog"
 import { 
   ConsumptionProfile, 
   GenerationData, 
@@ -88,6 +89,7 @@ export function ProjectManager({
       analysisMode,
       windowClipping
     )
+    project.customBatteries = readCustomBatteries()
     
     if (projectId) {
       project.id = projectId
@@ -100,6 +102,7 @@ export function ProjectManager({
   }
 
   const handleLoad = (project: Project) => {
+    replaceCustomBatteries(project.customBatteries ?? [])
     onProjectLoad(project)
     setLoadDialogOpen(false)
     toast.success(`Projeto "${project.name}" carregado`)
@@ -123,7 +126,8 @@ export function ProjectManager({
       generator,
       tariff,
       analysisMode,
-      windowClipping
+      windowClipping,
+      customBatteries: readCustomBatteries()
     }
     
     const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' })
@@ -166,11 +170,13 @@ export function ProjectManager({
           tariff: projectData.tariff || tariff,
           analysisMode: projectData.analysisMode || 'pv-bess',
           windowClipping: projectData.windowClipping || 100,
+          customBatteries: Array.isArray(projectData.customBatteries) ? projectData.customBatteries : [],
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         }
         
         const migratedProject = withDefaults(project)
+        replaceCustomBatteries(migratedProject.customBatteries ?? [])
         onProjectLoad(migratedProject)
         onProjectNameChange(migratedProject.name)
         toast.success(`Projeto "${project.name}" importado com sucesso!`)

@@ -55,6 +55,28 @@ export interface GenerationData {
   longitude?: number
 }
 
+export interface BatteryCatalogEntry {
+  id: string
+  manufacturer: string
+  model: string
+  chemistry: string | null
+  nominalEnergy: number | null
+  usableEnergy: number | null
+  nominalVoltage: number | null
+  chargePower: number | null
+  dischargePower: number | null
+  cRate: number | null
+  efficiency: number | null
+  dod: number | null
+  cycles: number | null
+  warrantyCycles: number | null
+  warrantyYears: number | null
+  suggestedSoc: number | null
+  sourceName: string | null
+  sourceUrl: string | null
+  unverified: string[]
+}
+
 export interface BatterySpec {
   manufacturer: string
   model: string
@@ -107,6 +129,7 @@ export interface BatteryConfig {
   socMode?: 'auto' | 'manual'
   catalogId?: string | null
   cRate?: number
+  warrantyYears?: number
   warrantedCycles?: number
   endOfLifeCapacity?: number
   replacementMode?: 'cycles' | 'fixed'

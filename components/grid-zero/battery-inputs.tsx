@@ -6,12 +6,16 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
-import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp } from "lucide-react"
+import { BatteryCatalogEntry, BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
+import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp, RotateCcw, ChevronsUpDown, CheckIcon, Link2 } from "lucide-react"
+import { BATTERY_CATALOG, readCustomBatteries, saveCustomBattery } from "@/lib/battery-catalog"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Link2, RotateCcw } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 interface BatteryInputsProps {
   battery: BatteryConfig
@@ -30,6 +34,104 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState<string | null>(null)
+  const [customEntries, setCustomEntries] = useState<BatteryCatalogEntry[]>([])
+  const [selectedManufacturer, setSelectedManufacturer] = useState('')
+  const [modelPickerOpen, setModelPickerOpen] = useState(false)
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false)
+  const [newModelName, setNewModelName] = useState('')
+  const [newManufacturer, setNewManufacturer] = useState('')
+  const [newSuggestedSoc, setNewSuggestedSoc] = useState('')
+  const [catalogBaseline, setCatalogBaseline] = useState<BatteryConfig | null>(null)
+  useEffect(() => {
+    const refresh = () => setCustomEntries(readCustomBatteries())
+    refresh()
+    window.addEventListener('gridzero:battery-catalog:updated', refresh)
+    return () => window.removeEventListener('gridzero:battery-catalog:updated', refresh)
+  }, [])
+  const catalogEntries = useMemo(() => [...BATTERY_CATALOG, ...customEntries], [customEntries])
+  const manufacturers = useMemo(() => [...new Set(catalogEntries.map((entry) => entry.manufacturer))].sort(), [catalogEntries])
+  const availableModels = useMemo(() => catalogEntries.filter((entry) => entry.manufacturer === selectedManufacturer), [catalogEntries, selectedManufacturer])
+  const catalogFields = (config: BatteryConfig) => JSON.stringify({ capacity: config.capacity, chargePower: config.chargePower, dischargePower: config.dischargePower, efficiency: config.efficiency, dod: config.dod, minSoc: config.minSoc, initialSoc: config.initialSoc, cRate: config.cRate, warrantyYears: config.warrantyYears, warrantedCycles: config.warrantedCycles, specs: config.specs })
+  const catalogModified = !!catalogBaseline && catalogFields(battery) !== catalogFields(catalogBaseline)
+
+  const applyCatalogEntry = (entry: BatteryCatalogEntry) => {
+    const oldSpecs = battery.specs ?? {
+      manufacturer: '', model: '', chemistry: '', nominalEnergy: 0, usableEnergy: 0, nominalVoltage: 48,
+      voltageRange: { min: 44, max: 56 }, nominalChargeCurrent: 0, maxChargeCurrent: 0,
+      nominalDischargeCurrent: 0, maxContinuousDischargeCurrent: 0, pulseDischargeCurrent: 0,
+      maxPower: 0, efficiency: 95, dod: 80, cycles: 6000, maxExpansion: 16,
+      communication: 'CAN/RS485', operatingTemperature: { min: -10, max: 55 },
+    }
+    const specs: BatterySpec = {
+      ...oldSpecs,
+      manufacturer: entry.manufacturer,
+      model: entry.model,
+      ...(entry.chemistry !== null ? { chemistry: entry.chemistry } : {}),
+      ...(entry.nominalEnergy !== null ? { nominalEnergy: entry.nominalEnergy } : {}),
+      ...(entry.usableEnergy !== null ? { usableEnergy: entry.usableEnergy } : {}),
+      ...(entry.nominalVoltage !== null ? { nominalVoltage: entry.nominalVoltage } : {}),
+      ...(entry.efficiency !== null ? { efficiency: entry.efficiency } : {}),
+      ...(entry.dod !== null ? { dod: entry.dod } : {}),
+      ...(entry.cycles !== null ? { cycles: entry.cycles } : {}),
+      ...(entry.chargePower !== null || entry.dischargePower !== null ? { maxPower: Math.max(entry.chargePower ?? 0, entry.dischargePower ?? 0) } : {}),
+    }
+    const updated: BatteryConfig = {
+      ...battery,
+      specs,
+      ...(entry.nominalEnergy !== null ? { capacity: entry.nominalEnergy } : {}),
+      ...(entry.chargePower !== null ? { chargePower: entry.chargePower } : {}),
+      ...(entry.dischargePower !== null ? { dischargePower: entry.dischargePower } : {}),
+      ...(entry.efficiency !== null ? { efficiency: entry.efficiency } : {}),
+      ...(entry.dod !== null ? { dod: entry.dod, minSoc: 100 - entry.dod } : {}),
+      ...(entry.cRate !== null ? { cRate: entry.cRate } : {}),
+      ...(entry.warrantyCycles !== null ? { warrantedCycles: entry.warrantyCycles } : {}),
+      ...(entry.warrantyYears !== null ? { warrantyYears: entry.warrantyYears } : {}),
+      ...(entry.suggestedSoc !== null ? { initialSoc: entry.suggestedSoc } : {}),
+    }
+    onChange(updated)
+    setCatalogBaseline(updated)
+    setSelectedManufacturer(entry.manufacturer)
+    setModelPickerOpen(false)
+  }
+
+  const revertCatalogEntry = () => {
+    if (!catalogBaseline) return
+    onChange({ ...battery, capacity: catalogBaseline.capacity, chargePower: catalogBaseline.chargePower,
+      dischargePower: catalogBaseline.dischargePower, efficiency: catalogBaseline.efficiency, dod: catalogBaseline.dod,
+      minSoc: catalogBaseline.minSoc, initialSoc: catalogBaseline.initialSoc, cRate: catalogBaseline.cRate,
+      warrantyYears: catalogBaseline.warrantyYears, warrantedCycles: catalogBaseline.warrantedCycles,
+      specs: catalogBaseline.specs })
+  }
+
+  const handleSaveCatalogEntry = () => {
+    const maker = newManufacturer.trim()
+    const modelName = newModelName.trim()
+    if (!maker || !modelName) return
+    const specs = battery.specs
+    const saved: BatteryCatalogEntry = {
+      id: `custom-${crypto.randomUUID()}`, manufacturer: maker, model: modelName,
+      chemistry: specs?.chemistry || null, nominalEnergy: specs?.nominalEnergy || battery.capacity || null,
+      usableEnergy: specs?.usableEnergy || (usefulEnergy || null), nominalVoltage: specs?.nominalVoltage || null,
+      chargePower: battery.chargePower || null, dischargePower: battery.dischargePower || null,
+      cRate: battery.cRate ?? null, efficiency: battery.efficiency || null, dod: battery.dod || null,
+      cycles: battery.warrantedCycles ?? specs?.cycles ?? null, warrantyCycles: battery.warrantedCycles ?? null,
+      warrantyYears: battery.warrantyYears ?? null, suggestedSoc: newSuggestedSoc.trim() ? Number(newSuggestedSoc) : null,
+      sourceName: null, sourceUrl: null, unverified: [
+        ...(specs?.chemistry ? [] : ['química']), ...(specs?.nominalVoltage ? [] : ['tensão nominal']),
+        ...(specs?.nominalEnergy || battery.capacity ? [] : ['capacidade nominal']), ...(specs?.usableEnergy || usefulEnergy ? [] : ['capacidade útil']),
+        ...(battery.chargePower ? [] : ['potência de carga']), ...(battery.dischargePower ? [] : ['potência de descarga']),
+        ...(battery.cRate != null ? [] : ['C-rate']), ...(battery.efficiency ? [] : ['eficiência']),
+        ...(battery.dod ? [] : ['DOD']), ...(battery.warrantedCycles != null ? [] : ['ciclos']),
+        ...(battery.warrantyYears != null || battery.warrantedCycles != null ? [] : ['garantia']), ...(newSuggestedSoc.trim() ? [] : ['SOC sugerido']),
+      ],
+    }
+    const next = saveCustomBattery(saved)
+    setCustomEntries(next)
+    setSelectedManufacturer(maker)
+    setNewModelName('')
+    setSaveDialogOpen(false)
+    applyCatalogEntry(saved)
+  }
 
   const handleToggle = (enabled: boolean) => {
     onChange({ ...battery, enabled })
@@ -148,27 +250,44 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
             )}
           </div>
 
-          {/* Manufacturer & Model */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="manufacturer">Fabricante</Label>
-              <Input
-                id="manufacturer"
-                value={battery.specs?.manufacturer || ''}
-                onChange={(e) => updateSpecs('manufacturer', e.target.value)}
-                placeholder="Ex: BYD"
-              />
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-48 flex-1 space-y-2">
+              <Label htmlFor="battery-manufacturer">Fabricante</Label>
+              <Select value={selectedManufacturer} onValueChange={(value) => { setSelectedManufacturer(value); setModelPickerOpen(false) }}>
+                <SelectTrigger id="battery-manufacturer" aria-label="Fabricante"><SelectValue placeholder="Selecione um fabricante" /></SelectTrigger>
+                <SelectContent>{manufacturers.map((manufacturer) => <SelectItem key={manufacturer} value={manufacturer}>{manufacturer}</SelectItem>)}</SelectContent>
+              </Select>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="model">Modelo</Label>
-              <Input
-                id="model"
-                value={battery.specs?.model || ''}
-                onChange={(e) => updateSpecs('model', e.target.value)}
-                placeholder="Ex: B-Box Premium"
-              />
+            <div className="min-w-48 flex-1 space-y-2">
+              <Label htmlFor="battery-model">Modelo</Label>
+              <Popover open={modelPickerOpen} onOpenChange={setModelPickerOpen}>
+                <PopoverTrigger asChild><Button id="battery-model" type="button" variant="outline" role="combobox" aria-expanded={modelPickerOpen} aria-label="Modelo" disabled={!selectedManufacturer} className="w-full justify-between font-normal"><span className="truncate">{battery.specs?.model || 'Selecione um modelo'}</span><ChevronsUpDown aria-hidden="true" /></Button></PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Buscar modelo..." aria-label="Buscar modelo" />
+                    <CommandList><CommandEmpty>Nenhum modelo encontrado.</CommandEmpty>
+                      <CommandGroup>{availableModels.map((entry) => <CommandItem key={entry.id} value={`${entry.model} ${entry.manufacturer}`} onSelect={() => applyCatalogEntry(entry)}>
+                        <CheckIcon className={battery.specs?.model === entry.model && battery.specs?.manufacturer === entry.manufacturer ? 'opacity-100' : 'opacity-0'} aria-hidden="true" />
+                        <span>{entry.model}</span>{entry.id.startsWith('custom-') && <Badge variant="secondary" className="ml-auto">meu</Badge>}{entry.unverified.length > 0 && <Badge variant="outline">a confirmar</Badge>}
+                      </CommandItem>)}</CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
+          {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.unverified.length ? <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">Campos sem confirmação: {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.unverified.map((field) => <Badge key={field} variant="outline">{field}: a confirmar</Badge>)}</div> : null}
+          {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.suggestedSoc != null && <p className="text-xs text-muted-foreground">SOC inicial: sugestão do fabricante</p>}
+          {selectedManufacturer === 'Personalizado' && <div className="grid grid-cols-2 gap-4 md:grid-cols-3"><div className="space-y-2"><Label htmlFor="manual-manufacturer">Fabricante manual</Label><Input id="manual-manufacturer" value={battery.specs?.manufacturer ?? ''} onChange={(event) => updateSpecs('manufacturer', event.target.value)} placeholder="Fabricante" /></div><div className="space-y-2"><Label htmlFor="manual-model">Modelo manual</Label><Input id="manual-model" value={battery.specs?.model ?? ''} onChange={(event) => updateSpecs('model', event.target.value)} placeholder="Nome do modelo" /></div><div className="space-y-2"><Label htmlFor="manual-chemistry">Química</Label><Input id="manual-chemistry" value={battery.specs?.chemistry ?? ''} onChange={(event) => updateSpecs('chemistry', event.target.value)} placeholder="Ex.: LFP" /></div><div className="space-y-2"><Label htmlFor="manual-voltage">Tensão nominal (V)</Label><Input id="manual-voltage" type="number" min={0} value={battery.specs?.nominalVoltage || ''} onChange={(event) => updateSpecs('nominalVoltage', Number(event.target.value) || 0)} /></div><div className="space-y-2"><Label htmlFor="manual-usable-energy">Capacidade útil (kWh)</Label><Input id="manual-usable-energy" type="number" min={0} step={0.1} value={battery.specs?.usableEnergy || ''} onChange={(event) => updateSpecs('usableEnergy', Number(event.target.value) || 0)} /></div></div>}
+          {catalogBaseline && <div className="flex flex-wrap items-center gap-2">{catalogModified && <Badge variant="secondary">modificado</Badge>}<Button type="button" variant="ghost" size="sm" onClick={revertCatalogEntry}><RotateCcw data-icon="inline-start" />voltar ao catálogo</Button></div>}
+          <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => { setNewManufacturer(battery.specs?.manufacturer ?? ''); setSaveDialogOpen(true) }}>Salvar como novo modelo</Button></div>
+          <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Salvar como novo modelo</DialogTitle><DialogDescription>Os dados atuais serão salvos neste navegador e incluídos ao exportar o projeto.</DialogDescription></DialogHeader>
+              <div className="grid gap-4 py-2"><div className="space-y-2"><Label htmlFor="catalog-new-manufacturer">Fabricante</Label><Input id="catalog-new-manufacturer" value={newManufacturer} onChange={(event) => setNewManufacturer(event.target.value)} /></div><div className="space-y-2"><Label htmlFor="catalog-new-model">Nome do modelo</Label><Input id="catalog-new-model" value={newModelName} onChange={(event) => setNewModelName(event.target.value)} /></div><div className="space-y-2"><Label htmlFor="catalog-new-soc">SOC sugerido pelo fabricante (%)</Label><Input id="catalog-new-soc" type="number" min={0} max={100} value={newSuggestedSoc} onChange={(event) => setNewSuggestedSoc(event.target.value)} placeholder="Opcional" /></div></div>
+              <DialogFooter><Button type="button" onClick={handleSaveCatalogEntry} disabled={!newManufacturer.trim() || !newModelName.trim()}>Salvar modelo</Button></DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* Energy */}
           <div className="grid grid-cols-2 gap-4">
@@ -314,13 +433,14 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
           <div className="grid gap-3 rounded-xl border border-border bg-secondary/30 p-4 sm:grid-cols-3">
             <div><p className="text-xs text-muted-foreground">Energia útil</p><p className="font-semibold">{Number.isFinite(usefulEnergy) ? `${usefulEnergy.toFixed(1)} kWh` : '—'}</p></div>
             <div><p className="text-xs text-muted-foreground">Energia entregue</p><p className="font-semibold">{Number.isFinite(deliveredEnergy) ? `${deliveredEnergy.toFixed(1)} kWh` : '—'}</p></div>
-            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">{totalCapacity.toFixed(1)} kWh · {(battery.chargePower * (battery.quantity ?? 1)).toFixed(1)} kW</p></div>
+            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">Total: {((battery.specs?.usableEnergy ?? battery.capacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)) * (battery.quantity ?? 1)).toFixed(1)} kWh · {(battery.chargePower * (battery.quantity ?? 1)).toFixed(1)} kW</p></div>
           </div>
 
           <section className="space-y-4 rounded-xl border border-border p-4" aria-labelledby="battery-life-title">
             <p id="battery-life-title" className="text-sm font-medium text-muted-foreground">Vida útil e custo</p>
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-4">
               <div className="space-y-2"><Label htmlFor="warrantedCycles">Ciclos garantidos</Label><Input id="warrantedCycles" type="number" min={1} value={battery.warrantedCycles ?? 6000} onChange={(event) => onChange({ ...battery, warrantedCycles: Number(event.target.value) })} /></div>
+              <div className="space-y-2"><Label htmlFor="warrantyYears">Garantia (anos)</Label><Input id="warrantyYears" type="number" min={0} value={battery.warrantyYears ?? ''} onChange={(event) => onChange({ ...battery, warrantyYears: event.target.value ? Number(event.target.value) : undefined })} /></div>
               <div className="space-y-2"><Label htmlFor="endOfLifeCapacity">Capacidade no fim da vida (%)</Label><Input id="endOfLifeCapacity" type="number" min={1} max={100} value={battery.endOfLifeCapacity ?? 70} onChange={(event) => onChange({ ...battery, endOfLifeCapacity: Number(event.target.value) })} /></div>
               <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: Number(event.target.value) })} /></div>
             </div>
