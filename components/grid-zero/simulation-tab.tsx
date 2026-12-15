@@ -40,7 +40,24 @@ export function SimulationTab({ data, isRunning, tariff, months = [], inputs, pr
     setView(next)
     try { localStorage.setItem('gridzero:ui:simulation-view', next) } catch { /* storage may be unavailable */ }
   }
+  const defaultDay = days.find((day) => day.day.month === new Date().getMonth() && day.day.weekday === 3 && day.day.isBusinessDay)
+    ?? days.find((day) => day.day.month === new Date().getMonth() && day.day.isBusinessDay)
+    ?? days.find((day) => day.day.isBusinessDay)
+    ?? days[0]
+  const selectedDay = days.find((day) => day.day.date === selectedDate) ?? defaultDay
+  const exportData = selectedDay?.hourlyData ?? data
   const totals = data.reduce((acc, row) => ({
+    generation: acc.generation + row.originalGeneration,
+    useful: acc.useful + row.usefulGeneration,
+    load: acc.load + row.load,
+    curtailed: acc.curtailed + row.curtailed,
+    chargeSolar: acc.chargeSolar + row.batteryChargeSolar,
+    chargeGrid: acc.chargeGrid + row.batteryChargeGrid,
+    discharge: acc.discharge + row.batteryDischarge,
+    gridImport: acc.gridImport + row.gridImport,
+    cost: acc.cost + row.gridImport * (row.isPeakHour ? tariff.peakRate : tariff.offPeakRate),
+  }), { generation: 0, useful: 0, load: 0, curtailed: 0, chargeSolar: 0, chargeGrid: 0, discharge: 0, gridImport: 0, cost: 0 })
+  const exportTotals = exportData.reduce((acc, row) => ({
     generation: acc.generation + row.originalGeneration,
     useful: acc.useful + row.usefulGeneration,
     load: acc.load + row.load,
@@ -67,12 +84,13 @@ export function SimulationTab({ data, isRunning, tariff, months = [], inputs, pr
         sheet.columns = headers.map((header, index) => ({ width: Math.max(header.length + 2, ...rows.map((row) => String(row[header] ?? '').length + 2), 12), style: { numFmt: header.includes('(R$') || header.includes('(R$/') ? 'R$ #,##0.00' : header.includes('(kWh)') ? '#,##0.0' : 'General' }, ...(index === 0 ? {} : {}) }))
         return sheet
       }
-      const hourlyRows: Record<string, string | number>[] = data.map((row) => {
+      const hourlyRows: Record<string, string | number>[] = exportData.map((row) => {
         const rate = row.isPeakHour ? tariff.peakRate : tariff.offPeakRate
         return { Hora: `${String(row.hour).padStart(2, '0')}:00`, Posto: row.isPeakHour ? 'P' : 'FP', 'Carga (kWh)': row.load, 'Solar original (kWh)': row.originalGeneration, 'Solar útil (kWh)': row.usefulGeneration, 'Curtailment (kWh)': row.curtailed, 'Carga bateria solar (kWh)': row.batteryChargeSolar, 'Carga bateria rede (kWh)': row.batteryChargeGrid, 'Descarga (kWh)': row.batteryDischarge, 'SOC (%)': row.soc, 'Importação (kWh)': row.gridImport, 'Tarifa (R$/kWh)': rate, 'Custo (R$)': row.gridImport * rate }
       })
-      hourlyRows.push({ Hora: 'TOTAL', Posto: '', 'Carga (kWh)': totals.load, 'Solar original (kWh)': totals.generation, 'Solar útil (kWh)': totals.useful, 'Curtailment (kWh)': totals.curtailed, 'Carga bateria solar (kWh)': totals.chargeSolar, 'Carga bateria rede (kWh)': totals.chargeGrid, 'Descarga (kWh)': totals.discharge, 'SOC (%)': '', 'Importação (kWh)': totals.gridImport, 'Tarifa (R$/kWh)': '', 'Custo (R$)': totals.cost })
-      addSheet(`Dia ${new Date().toLocaleDateString('pt-BR').replaceAll('/', '-')}`, hourlyRows)
+      hourlyRows.push({ Hora: 'TOTAL', Posto: '', 'Carga (kWh)': exportTotals.load, 'Solar original (kWh)': exportTotals.generation, 'Solar útil (kWh)': exportTotals.useful, 'Curtailment (kWh)': exportTotals.curtailed, 'Carga bateria solar (kWh)': exportTotals.chargeSolar, 'Carga bateria rede (kWh)': exportTotals.chargeGrid, 'Descarga (kWh)': exportTotals.discharge, 'SOC (%)': '', 'Importação (kWh)': exportTotals.gridImport, 'Tarifa (R$/kWh)': '', 'Custo (R$)': exportTotals.cost })
+      const dayLabel = selectedDay?.day.date ? selectedDay.day.date.slice(8, 10) + '-' + selectedDay.day.date.slice(5, 7) : new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-')
+      addSheet(`Dia ${dayLabel}`, hourlyRows)
       addSheet('Resumo mensal', months.map((month) => ({ Mês: month.month + 1, Dias: month.days, 'Dias úteis': month.businessDays, 'Carga (kWh)': month.load, 'Geração FV (kWh)': month.generationOriginal, 'Importação ponta (kWh)': month.importPeak, 'Importação fora ponta (kWh)': month.importOffPeak, 'Fatura antes (R$)': month.billBefore.total, 'Fatura depois (R$)': month.billAfter.total, 'Economia (R$)': month.savings })))
       addSheet('Entradas', inputs ? [{ Projeto: projectName, 'Modo de análise': inputs.analysisMode, Consumo: inputs.consumption.annualConsumption, 'Potência FV (kWp)': inputs.generation.installedPower, 'Bateria (kWh)': inputs.battery.enabled ? inputs.battery.capacity * (inputs.battery.quantity ?? 1) : 0, 'Tarifa ponta': tariff.peakRate, 'Tarifa fora ponta': tariff.offPeakRate }] : [])
       const buffer = await workbook.xlsx.writeBuffer()
