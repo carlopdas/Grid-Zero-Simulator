@@ -209,7 +209,7 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     savingsCapApplied, savingsCapCut, savingsCapPercent: inputs.tariff.currentMonthlyBill > 0 ? annualSavings / 12 / inputs.tariff.currentMonthlyBill * 100 : 0,
     originalPeakDemandKw: Math.max(0, ...months.map(month => month.measuredDemandNoSystemKw)),
     reducedPeakDemandKw: Math.max(0, ...months.map(month => month.measuredDemandKw)),
-    demandReductionKw: Math.max(0, ...months.map(month => month.measuredDemandNoSystemKw - month.measuredDemandKw).reduce((sum, value) => sum + value, 0) / Math.max(1, months.length)),
+    demandReductionKw: Math.max(0, months.reduce((s, m) => s + (m.measuredDemandNoSystemKw - m.measuredDemandKw), 0) / Math.max(1, months.length)), 
     peakDeficitKwh: flatRows.filter(row => row.isPeakHour).reduce((sum, row) => sum + row.gridImport, 0),
     peakCoveragePercent: totalConsumed > 0 ? Math.min(100, (1 - gridImport / totalConsumed) * 100) : 0,
     gridEnergySaved: Math.max(0, totalConsumed - gridImport),

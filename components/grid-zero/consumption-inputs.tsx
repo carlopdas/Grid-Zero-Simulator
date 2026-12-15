@@ -146,10 +146,19 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
     }
     try {
       if (/\.xlsx?$/i.test(file.name)) {
-        const XLSX = await import('xlsx')
-        const book = XLSX.read(await file.arrayBuffer(), { type: 'array' })
-        const sheet = book.Sheets[book.SheetNames[0]]
-        acceptRows(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' }))
+        const ExcelJS = await import('exceljs')
+        const workbook = new ExcelJS.Workbook()
+        await workbook.xlsx.load(await file.arrayBuffer())
+        const sheet = workbook.worksheets[0]
+        if (!sheet) throw new Error('A planilha não contém abas')
+        const headers = (sheet.getRow(1).values as (string | number | null)[]).slice(1).map((value) => String(value ?? '').trim())
+        const rows: Record<string, unknown>[] = []
+        sheet.eachRow((row, rowNumber) => {
+          if (rowNumber === 1) return
+          const values = row.values as (string | number | null)[]
+          rows.push(Object.fromEntries(headers.map((header, index) => [header, values[index + 1] ?? ''])))
+        })
+        acceptRows(rows)
       } else {
         Papa.parse<Record<string, unknown>>(file, { header: true, skipEmptyLines: true, complete: (parsed) => acceptRows(parsed.data) })
       }
