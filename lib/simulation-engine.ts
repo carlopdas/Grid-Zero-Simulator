@@ -11,21 +11,24 @@ import {
   BatteryStrategy,
 } from './grid-zero-types'
 
-export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResults {
+export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResults & { clippingLoss: number } {
   const { consumption, generation, windowClipping, battery, generator, tariff, analysisMode } = inputs
   
   const hourlyData: HourlySimulationResult[] = []
   let currentSoc = battery.enabled ? battery.initialSoc : 0
   
   // Track SOC by origin (solar vs grid)
-  let socSolar = battery.enabled ? battery.initialSoc / 2 : 0 // Assume 50% initial is solar
-  let socGrid = battery.enabled ? battery.initialSoc / 2 : 0 // Assume 50% initial is grid
+  let socSolar = 0
+  let socGrid = 0
   
   const batteryQuantity = battery.quantity || 1
   const totalBatteryCapacity = battery.capacity * batteryQuantity
   const totalChargePower = battery.chargePower * batteryQuantity
   const totalDischargePower = battery.dischargePower * batteryQuantity
-  const batteryEfficiency = battery.efficiency || 90
+  const batteryEfficiency = battery.efficiency ?? 90
+  const oneWayEfficiency = Math.sqrt(batteryEfficiency / 100)
+  let socInitial = battery.enabled ? battery.initialSoc : 0
+  let clippingLoss = 0
   
   // Counters
   let totalGenerated = 0
@@ -47,7 +50,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
   
   // Arbitrage settings
   const arbitrageEnabled = battery.arbitrageEnabled || false
-  const arbitrageMinSoc = battery.arbitrageMinSoc || 10
+  const arbitrageMinSoc = battery.arbitrageMinSoc ?? 10
   const arbitrageStrategy: BatteryStrategy = (battery.arbitrageStrategy as BatteryStrategy) || 'auto_optimization'
   const arbitrageDailyLimit = battery.arbitrageDailyLimit || 0
   let arbitrageChargedToday = 0
@@ -59,8 +62,8 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
   const dischargeWindowEnd = battery.dischargeWindowEnd ?? 21.5
   const targetSocAtPeakStart = battery.targetSocAtPeakStart ?? 95
   
-  const absoluteMinSoc = Math.max(battery.minSoc || 20, arbitrageMinSoc)
-  const maxSocLimit = battery.maxSoc || 100
+  const absoluteMinSoc = Math.max(battery.minSoc ?? 20, 100 - (battery.dod ?? 80), arbitrageMinSoc)
+  const maxSocLimit = battery.maxSoc ?? 100
   
   // Helper function to check if hour is in a window (handles wrap-around)
   const isInWindow = (hour: number, start: number, end: number): boolean => {
@@ -73,7 +76,29 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
     }
   }
   
-  for (let hour = 0; hour < 24; hour++) {
+  for (let index = 0; index < 72; index++) {
+    const hour = index % 24
+    if (index % 24 === 0) arbitrageChargedToday = 0
+    if (index === 48) {
+      hourlyData.length = 0
+      totalGenerated = 0
+      totalConsumed = 0
+      totalCurtailed = 0
+      totalStored = 0
+      totalStoredSolar = 0
+      totalStoredGrid = 0
+      totalDischarged = 0
+      totalDischargedSolar = 0
+      totalDischargedGrid = 0
+      totalGeneratorUsed = 0
+      totalSolarDirect = 0
+      potentialExport = 0
+      totalGridImport = 0
+      totalGridExport = 0
+      totalArbitrageCharge = 0
+      totalArbitrageDischarge = 0
+      clippingLoss = 0
+    }
     let originalGen = 0
     
     if (analysisMode !== 'load-only') {
@@ -81,7 +106,10 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
     }
     
     const load = consumption.hourlyProfile[hour] || 0
-    const clippedGen = originalGen * (windowClipping / 100)
+    const inverterLimit = Math.max(0, (generation.installedPower || 0) * (windowClipping / 100))
+    const clippedGen = Math.min(originalGen, inverterLimit)
+    const hourlyClippingLoss = Math.max(0, originalGen - clippedGen)
+    clippingLoss += hourlyClippingLoss
     
     let usefulGen = 0
     let curtailed = 0
@@ -124,12 +152,12 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
         const maxCharge = Math.min(
           excessSolar,
           totalChargePower,
-          availableCapacity / (batteryEfficiency / 100)
+          availableCapacity / oneWayEfficiency
         )
         
-        const chargeEnergy = maxCharge * (batteryEfficiency / 100)
-        batteryCharge += chargeEnergy
-        batteryChargeSolar = chargeEnergy
+        const chargeEnergy = maxCharge * oneWayEfficiency
+        batteryCharge += maxCharge
+        batteryChargeSolar = maxCharge
         currentSoc += (chargeEnergy / totalBatteryCapacity) * 100
         socSolar += (chargeEnergy / totalBatteryCapacity) * 100
         currentSoc = Math.min(currentSoc, maxSocLimit)
@@ -140,7 +168,6 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
       
       curtailed = excessSolar
       totalCurtailed += curtailed
-      potentialExport += excessSolar
       
       // Step 3: Battery behavior by strategy
       if (arbitrageStrategy === 'auto_optimization') {
@@ -148,7 +175,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
           // DISCHARGE WINDOW (PEAK): Discharge battery
           if (remainingLoad > 0 && currentSoc > absoluteMinSoc) {
             const availableEnergy = totalBatteryCapacity * (currentSoc - absoluteMinSoc) / 100
-            const maxDischarge = Math.min(remainingLoad, totalDischargePower, availableEnergy)
+            const maxDischarge = Math.min(remainingLoad, totalDischargePower, availableEnergy * oneWayEfficiency)
             
             // Proportional discharge from solar and grid origins
             const solarRatio = socSolar / (socSolar + socGrid || 1)
@@ -158,7 +185,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
             batteryDischargeSolar = maxDischarge * solarRatio
             batteryDischargeGrid = maxDischarge * gridRatio
             
-            currentSoc -= (maxDischarge / totalBatteryCapacity) * 100
+            currentSoc -= (maxDischarge / oneWayEfficiency / totalBatteryCapacity) * 100
             socSolar -= (batteryDischargeSolar / totalBatteryCapacity) * 100
             socGrid -= (batteryDischargeGrid / totalBatteryCapacity) * 100
             socSolar = Math.max(0, socSolar)
@@ -190,18 +217,19 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
             ? Math.max(0, arbitrageDailyLimit - arbitrageChargedToday)
             : Infinity
           
-          const availableCapacity = totalBatteryCapacity * (maxSocLimit - currentSoc) / 100
-          const remainingChargePower = totalChargePower - (batteryCharge / (batteryEfficiency / 100))
+          const targetSoc = Math.min(targetSocAtPeakStart, maxSocLimit)
+          const availableCapacity = totalBatteryCapacity * Math.max(0, targetSoc - currentSoc) / 100
+          const remainingChargePower = totalChargePower - batteryCharge
           const maxArbitrageCharge = Math.min(
-            availableCapacity / (batteryEfficiency / 100),
+            (excessSolar > 0.1 ? 0 : availableCapacity / oneWayEfficiency),
             remainingChargePower,
             dailyLimit
           )
           
           if (maxArbitrageCharge > 0.1 && currentSoc < maxSocLimit) {
-            const chargeEnergy = maxArbitrageCharge * (batteryEfficiency / 100)
-            batteryCharge += chargeEnergy
-            batteryChargeGrid = chargeEnergy
+            const chargeEnergy = maxArbitrageCharge * oneWayEfficiency
+            batteryCharge += maxArbitrageCharge
+            batteryChargeGrid = maxArbitrageCharge
             currentSoc += (chargeEnergy / totalBatteryCapacity) * 100
             socGrid += (chargeEnergy / totalBatteryCapacity) * 100
             currentSoc = Math.min(currentSoc, maxSocLimit)
@@ -224,12 +252,12 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
         // Discharge for self-consumption anytime
         if (remainingLoad > 0 && currentSoc > absoluteMinSoc) {
           const availableEnergy = totalBatteryCapacity * (currentSoc - absoluteMinSoc) / 100
-          const maxDischarge = Math.min(remainingLoad, totalDischargePower, availableEnergy)
+          const maxDischarge = Math.min(remainingLoad, totalDischargePower, availableEnergy * oneWayEfficiency)
           
           batteryDischarge = maxDischarge
           batteryDischargeSolar = maxDischarge // All from solar
           
-          currentSoc -= (maxDischarge / totalBatteryCapacity) * 100
+          currentSoc -= (maxDischarge / oneWayEfficiency / totalBatteryCapacity) * 100
           socSolar -= (maxDischarge / totalBatteryCapacity) * 100
           socSolar = Math.max(0, socSolar)
           currentSoc = Math.max(currentSoc, absoluteMinSoc)
@@ -249,7 +277,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
           // DISCHARGE WINDOW: Discharge maximum
           if (currentSoc > absoluteMinSoc) {
             const availableEnergy = totalBatteryCapacity * (currentSoc - absoluteMinSoc) / 100
-            const maxDischarge = Math.min(totalDischargePower, availableEnergy)
+            const maxDischarge = Math.min(totalDischargePower, remainingLoad, availableEnergy * oneWayEfficiency)
             
             const solarRatio = socSolar / (socSolar + socGrid || 1)
             
@@ -257,7 +285,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
             batteryDischargeSolar = maxDischarge * solarRatio
             batteryDischargeGrid = maxDischarge * (1 - solarRatio)
             
-            currentSoc -= (maxDischarge / totalBatteryCapacity) * 100
+            currentSoc -= (maxDischarge / oneWayEfficiency / totalBatteryCapacity) * 100
             socSolar -= (batteryDischargeSolar / totalBatteryCapacity) * 100
             socGrid -= (batteryDischargeGrid / totalBatteryCapacity) * 100
             socSolar = Math.max(0, socSolar)
@@ -289,18 +317,19 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
             ? Math.max(0, arbitrageDailyLimit - arbitrageChargedToday)
             : Infinity
           
-          const availableCapacity = totalBatteryCapacity * (maxSocLimit - currentSoc) / 100
-          const remainingChargePower = totalChargePower - (batteryCharge / (batteryEfficiency / 100))
+          const targetSoc = Math.min(targetSocAtPeakStart, maxSocLimit)
+          const availableCapacity = totalBatteryCapacity * Math.max(0, targetSoc - currentSoc) / 100
+          const remainingChargePower = totalChargePower - batteryCharge
           const maxArbitrageCharge = Math.min(
-            availableCapacity / (batteryEfficiency / 100),
+            (excessSolar > 0.1 ? 0 : availableCapacity / oneWayEfficiency),
             remainingChargePower,
             dailyLimit
           )
           
           if (maxArbitrageCharge > 0.1 && currentSoc < maxSocLimit) {
-            const chargeEnergy = maxArbitrageCharge * (batteryEfficiency / 100)
-            batteryCharge += chargeEnergy
-            batteryChargeGrid = chargeEnergy
+            const chargeEnergy = maxArbitrageCharge * oneWayEfficiency
+            batteryCharge += maxArbitrageCharge
+            batteryChargeGrid = maxArbitrageCharge
             currentSoc += (chargeEnergy / totalBatteryCapacity) * 100
             socGrid += (chargeEnergy / totalBatteryCapacity) * 100
             currentSoc = Math.min(currentSoc, maxSocLimit)
@@ -320,29 +349,37 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
           }
         }
       }
+
+      if (generator.enabled && remainingLoad > 0) {
+        generatorOutput = Math.min(remainingLoad, generator.nominalPower)
+        remainingLoad -= generatorOutput
+        gridImport = Math.max(0, gridImport - generatorOutput)
+        totalGridImport = Math.max(0, totalGridImport - generatorOutput)
+        totalGeneratorUsed += generatorOutput
+        deficit = remainingLoad
+      }
     } else if (clippedGen >= load) {
       // NON-ARBITRAGE: Gen >= Load
       usefulGen = load
       totalSolarDirect += load
       let excess = clippedGen - load
-      potentialExport += excess
       
       if (battery.enabled && excess > 0 && analysisMode === 'pv-bess') {
         const availableCapacity = totalBatteryCapacity * (maxSocLimit - currentSoc) / 100
         const maxCharge = Math.min(
           excess,
           totalChargePower,
-          availableCapacity / (batteryEfficiency / 100)
+          availableCapacity / oneWayEfficiency
         )
         
-        batteryCharge = maxCharge * (batteryEfficiency / 100)
-        batteryChargeSolar = batteryCharge
-        currentSoc += (batteryCharge / totalBatteryCapacity) * 100
-        socSolar += (batteryCharge / totalBatteryCapacity) * 100
+        batteryCharge = maxCharge
+        batteryChargeSolar = maxCharge
+        currentSoc += (maxCharge * oneWayEfficiency / totalBatteryCapacity) * 100
+        socSolar += (maxCharge * oneWayEfficiency / totalBatteryCapacity) * 100
         currentSoc = Math.min(currentSoc, maxSocLimit)
         excess -= maxCharge
-        totalStored += batteryCharge
-        totalStoredSolar += batteryCharge
+        totalStored += maxCharge * oneWayEfficiency
+        totalStoredSolar += maxCharge * oneWayEfficiency
       }
       
       curtailed = excess
@@ -355,7 +392,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
       
       if (battery.enabled && remaining > 0 && currentSoc > absoluteMinSoc && analysisMode === 'pv-bess') {
         const availableEnergy = totalBatteryCapacity * (currentSoc - absoluteMinSoc) / 100
-        const maxDischarge = Math.min(remaining, totalDischargePower, availableEnergy)
+        const maxDischarge = Math.min(remaining, totalDischargePower, availableEnergy * oneWayEfficiency)
         
         const solarRatio = socSolar / (socSolar + socGrid || 1)
         
@@ -363,7 +400,7 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
         batteryDischargeSolar = maxDischarge * solarRatio
         batteryDischargeGrid = maxDischarge * (1 - solarRatio)
         
-        currentSoc -= (maxDischarge / totalBatteryCapacity) * 100
+        currentSoc -= (maxDischarge / oneWayEfficiency / totalBatteryCapacity) * 100
         socSolar -= (batteryDischargeSolar / totalBatteryCapacity) * 100
         socGrid -= (batteryDischargeGrid / totalBatteryCapacity) * 100
         socSolar = Math.max(0, socSolar)
@@ -387,6 +424,22 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
       totalGridImport += gridImport
     }
     
+    if (batteryDischarge > 0 && socInitial > 0 && totalBatteryCapacity > 0) {
+      const initialEnergyDischarged = Math.min(
+        batteryDischarge,
+        (socInitial / 100) * totalBatteryCapacity * oneWayEfficiency
+      )
+      const initialShare = initialEnergyDischarged / batteryDischarge
+      const removedSolar = batteryDischargeSolar * initialShare
+      const removedGrid = batteryDischargeGrid * initialShare
+      batteryDischargeSolar -= removedSolar
+      batteryDischargeGrid -= removedGrid
+      totalDischargedSolar -= removedSolar
+      totalDischargedGrid -= removedGrid
+      totalArbitrageDischarge -= removedGrid
+      socInitial = Math.max(0, socInitial - (initialEnergyDischarged / oneWayEfficiency / totalBatteryCapacity) * 100)
+    }
+
     totalGenerated += clippedGen
     totalConsumed += load
     
@@ -414,12 +467,14 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
     })
   }
   
-  const selfConsumption = totalSolarDirect + totalDischargedSolar + totalDischargedGrid
+  potentialExport = hourlyData.reduce((sum, hour) => sum + Math.max(0, hour.clippedGeneration - hour.load), 0)
+  const selfConsumption = totalSolarDirect + totalDischargedSolar
   const selfConsumptionPercent = totalGenerated > 0 
     ? (selfConsumption / totalGenerated) * 100 
     : 0
-  const curtailedPercent = totalGenerated > 0 
-    ? (totalCurtailed / totalGenerated) * 100 
+  const balancedCurtailed = Math.max(0, totalGenerated - selfConsumption)
+  const curtailedPercent = totalGenerated > 0
+    ? (balancedCurtailed / totalGenerated) * 100
     : 0
   const energyIndependence = totalConsumed > 0 
     ? (selfConsumption / totalConsumed) * 100 
@@ -433,29 +488,28 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
     totalDischargedSolar,
     totalDischargedGrid,
     totalArbitrageCharge,
-    totalArbitrageDischarge
+    totalArbitrageDischarge,
+    battery.capacity,
+    battery.costPerKwh
   )
   
-  const sizing = calculateSizing(
-    consumption,
-    battery,
-    totalConsumed - selfConsumption
-  )
+  const sizing = calculateSizing(battery, hourlyData)
   
   return {
     hourlyData,
     totalGenerated,
     totalConsumed,
+    clippingLoss,
     selfConsumption,
     selfConsumptionPercent: Math.min(selfConsumptionPercent, 100),
-    curtailedEnergy: totalCurtailed,
+    curtailedEnergy: balancedCurtailed,
     curtailedPercent,
     storedEnergy: totalStored,
     dischargedEnergy: totalDischarged,
     generatorEnergy: totalGeneratorUsed,
     energyIndependence: Math.min(energyIndependence, 100),
     potentialExport,
-    effectivelyUsed: selfConsumption + totalStored,
+    effectivelyUsed: selfConsumption,
     gridImport: totalGridImport,
     gridExport: totalGridExport,
     economic,
@@ -481,7 +535,9 @@ function calculateEconomics(
   batterySolarKwh: number,
   batteryGridKwh: number,
   arbitrageChargeKwh: number,
-  arbitrageDischargeKwh: number
+  arbitrageDischargeKwh: number,
+  batteryCapacityKwh: number,
+  batteryCostPerKwh: number
 ): EconomicResults {
   const defaultResult: EconomicResults = {
     dailyGeneration: hourlyData.reduce((sum, h) => sum + h.usefulGeneration, 0),
@@ -504,7 +560,7 @@ function calculateEconomics(
     monthlySavings: 0,
     annualSavings: 0,
     dailySavings: 0,
-    currentMonthlyBill: tariff.currentMonthlyBill || 0,
+    currentMonthlyBill: tariff.currentMonthlyBill ?? 0,
     savingsCapApplied: false,
     savingsCapPercent: 0,
     originalPeakDemandKw: 0,
@@ -528,9 +584,9 @@ function calculateEconomics(
     return defaultResult
   }
   
-  const compensationFactor = tariff.compensationFactor || 1.0
-  const currentMonthlyBill = tariff.currentMonthlyBill || 0
-  const demandRate = tariff.demandRate || 0
+  const daysPerMonth = 365 / 12
+  const currentMonthlyBill = tariff.currentMonthlyBill ?? 0
+  const demandRate = tariff.demandRate ?? 0
   
   // ============================================
   // CALCULO HORA A HORA COM TARIFA DO HORARIO
@@ -556,7 +612,7 @@ function calculateEconomics(
     const rate = h.isPeakHour ? tariff.peakRate : tariff.offPeakRate
     
     // Solar direct consumption - uses tariff of the hour
-    solarDirectSavingsHourly += h.usefulGeneration * rate * compensationFactor
+    solarDirectSavingsHourly += h.usefulGeneration * rate
     
     if (h.isPeakHour) {
       solarDirectPeakKwh += h.usefulGeneration
@@ -569,22 +625,15 @@ function calculateEconomics(
     }
     
     // Battery solar discharge - uses tariff of the hour
-    batterySolarSavingsHourly += h.batteryDischargeSolar * rate * compensationFactor
+    batterySolarSavingsHourly += h.batteryDischargeSolar * rate
     
-    // Track demand (load) for peak shaving
-    if (h.isPeakHour) {
-      const originalDemand = h.load
-      const reducedDemand = h.load - h.usefulGeneration - h.batteryDischarge
-      totalPeakLoadKwh += h.load
-      totalPeakDeficitKwh += Math.max(0, reducedDemand)
-      
-      if (originalDemand > originalPeakDemandKw) {
-        originalPeakDemandKw = originalDemand
-      }
-      if (reducedDemand > reducedPeakDemandKw) {
-        reducedPeakDemandKw = Math.max(0, reducedDemand)
-      }
-    }
+    // Track both 24-hour demand (green tariff) and peak-window demand (blue tariff).
+    const originalDemand = h.load
+    const reducedDemand = Math.max(0, h.load - h.usefulGeneration - h.batteryDischarge)
+    totalPeakLoadKwh += h.isPeakHour ? h.load : 0
+    totalPeakDeficitKwh += h.isPeakHour ? reducedDemand : 0
+    originalPeakDemandKw = Math.max(originalPeakDemandKw, originalDemand)
+    reducedPeakDemandKw = Math.max(reducedPeakDemandKw, reducedDemand)
   })
   
   // ============================================
@@ -592,21 +641,24 @@ function calculateEconomics(
   // ============================================
   
   // 1. Eco_Solar_Direta = soma hora a hora x 30
-  const solarDirectSavings = solarDirectSavingsHourly * 30
+  const solarDirectSavings = solarDirectSavingsHourly * daysPerMonth
   
   // 2. Eco_Bateria_Solar = soma hora a hora x 30
-  const batterySolarSavings = batterySolarSavingsHourly * 30
+  const batterySolarSavings = batterySolarSavingsHourly * daysPerMonth
   
   // 3. Eco_Peak_Shaving = reducao_demanda_kW x tarifa_demanda_R$/kW
   // CORRIGIDO: Usa tarifa de demanda, nao energia
-  const demandReductionKw = Math.max(0, originalPeakDemandKw - reducedPeakDemandKw)
+  const contractedDemand = tariff.contractedDemand ?? 0
+  const billedOriginalDemand = contractedDemand > 0 ? Math.min(contractedDemand, originalPeakDemandKw) : originalPeakDemandKw
+  const billedReducedDemand = contractedDemand > 0 ? Math.min(contractedDemand, reducedPeakDemandKw) : reducedPeakDemandKw
+  const demandReductionKw = Math.max(0, billedOriginalDemand - billedReducedDemand)
   const peakShavingSavings = demandReductionKw * demandRate
   
   // 4. Eco_Arbitragem = (Descarga_Ponta x Tarifa_Ponta) - (Compra_FP x Tarifa_FP) x 30
   // Energia de arbitragem descarregada na ponta
-  const arbitrageBenefit = batteryGridPeakKwh * 30 * tariff.peakRate
-  const arbitrageCost = arbitrageChargeKwh * 30 * tariff.offPeakRate
-  const arbitrageNetSavings = Math.max(0, arbitrageBenefit - arbitrageCost)
+  const arbitrageBenefit = batteryGridPeakKwh * daysPerMonth * tariff.peakRate
+  const arbitrageCost = arbitrageChargeKwh * daysPerMonth * tariff.offPeakRate
+  const arbitrageNetSavings = arbitrageBenefit - arbitrageCost
   
   // ============================================
   // TOTAL BRUTO (antes do teto)
@@ -630,7 +682,7 @@ function calculateEconomics(
     }
   }
   
-  const dailySavings = monthlySavings / 30
+  const dailySavings = monthlySavings / daysPerMonth
   const annualSavings = monthlySavings * 12
   
   // ============================================
@@ -644,12 +696,11 @@ function calculateEconomics(
   // Marginal analysis: would adding one more battery be worth it?
   // Assume each additional battery adds ~80% of its capacity in peak coverage
   // Additional savings = (additional kWh covered in peak) * (peakRate - offPeakRate) * 30
-  const additionalBatteryKwh = 100 // Assume 100 kWh per additional battery unit
+  const additionalBatteryKwh = batteryCapacityKwh
   const additionalPeakCoverageKwh = Math.min(totalPeakDeficitKwh, additionalBatteryKwh * 0.8)
-  const marginalSavingsPerBattery = additionalPeakCoverageKwh * (tariff.peakRate - tariff.offPeakRate) * 30
+  const marginalSavingsPerBattery = additionalPeakCoverageKwh * (tariff.peakRate - tariff.offPeakRate) * daysPerMonth
   
   // Marginal payback = cost of one battery / annual marginal savings
-  const batteryCostPerKwh = 1500 // Default R$/kWh, should come from input
   const marginalBatteryCost = additionalBatteryKwh * batteryCostPerKwh
   const marginalPaybackYears = marginalSavingsPerBattery > 0 
     ? marginalBatteryCost / (marginalSavingsPerBattery * 12) 
@@ -704,46 +755,50 @@ function calculateEconomics(
 }
 
 function calculateSizing(
-  consumption: { dailyConsumption: number },
-  battery: { enabled: boolean; capacity: number; efficiency: number; dod: number; quantity: number },
-  energyDeficit: number
+  battery: {
+    enabled: boolean
+    capacity: number
+    efficiency: number
+    dod: number
+    minSoc: number
+    quantity: number
+    dischargeWindowStart?: number
+    dischargeWindowEnd?: number
+    specs?: { nominalVoltage: number }
+  },
+  hourlyData: HourlySimulationResult[]
 ): SizingResults {
   const warnings: string[] = []
-  
-  if (!battery.enabled) {
-    return {
-      requiredEnergy: energyDeficit,
-      correctedEnergy: 0,
-      batteryCount: 0,
-      requiredPower: 0,
-      totalCapacity: 0,
-      systemVoltage: 0,
-      peakCurrent: 0,
-      warnings: []
-    }
+  const inDischargeWindow = (hour: number) => {
+    const center = hour + 0.5
+    const start = battery.dischargeWindowStart ?? 17.5
+    const end = battery.dischargeWindowEnd ?? 21.5
+    return start <= end ? center >= start && center < end : center >= start || center < end
   }
-  
-  const requiredEnergy = energyDeficit
-  const dod = battery.dod || 80
-  const efficiency = battery.efficiency || 90
-  
+  const peakDeficits = hourlyData.filter((row) => inDischargeWindow(row.hour))
+    .map((row) => Math.max(0, row.load - row.usefulGeneration))
+  const requiredEnergy = peakDeficits.reduce((sum, value) => sum + value, 0)
+  const requiredPower = Math.max(0, ...peakDeficits)
+  const systemVoltage = battery.specs?.nominalVoltage ?? 48
+
+  if (!battery.enabled) {
+    return { requiredEnergy, correctedEnergy: 0, batteryCount: 0, requiredPower: 0, totalCapacity: 0, systemVoltage, peakCurrent: 0, warnings: [] }
+  }
+
+  const dod = battery.dod ?? 80
+  const efficiency = battery.efficiency ?? 90
   const correctedEnergy = requiredEnergy / (dod / 100) / (efficiency / 100)
   const batteryCount = Math.ceil(correctedEnergy / battery.capacity)
   const totalCapacity = battery.capacity * battery.quantity
-  const usableCapacity = totalCapacity * (dod / 100)
-  
-  // CORRIGIDO: Nao mostrar aviso de "capacidade insuficiente" baseado em deficit total
-  // Em vez disso, mostrar informacao sobre cobertura
-  // O aviso de otimizacao economica e feito na EconomicResults agora
-  
+
   return {
     requiredEnergy,
     correctedEnergy,
     batteryCount,
-    requiredPower: requiredEnergy / 4,
+    requiredPower,
     totalCapacity,
-    systemVoltage: 48,
-    peakCurrent: 0,
+    systemVoltage,
+    peakCurrent: systemVoltage > 0 ? requiredPower / systemVoltage : 0,
     warnings
   }
 }

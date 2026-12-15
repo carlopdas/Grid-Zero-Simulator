@@ -150,7 +150,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Stacked Area: Client Load (base) + Battery Charging from Grid */}
               <Area
-                type="monotone"
+                type="stepAfter"
                 dataKey="Carga Cliente"
                 stackId="consumption"
                 stroke={COLORS.load}
@@ -163,7 +163,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               {/* Battery Charging from Grid - stacked on top of client load */}
               {hasGridCharging && (
                 <Area
-                  type="monotone"
+                  type="stepAfter"
                   dataKey="Carga Bateria (Rede)"
                   stackId="consumption"
                   stroke={COLORS.batteryChargeGrid}
@@ -176,7 +176,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Solar Generation */}
               <Area
-                type="monotone"
+                type="stepAfter"
                 dataKey="Geração Solar"
                 stroke={COLORS.solar}
                 strokeWidth={2}
@@ -186,7 +186,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Original Generation (dashed line) */}
               <Line
-                type="monotone"
+                type="stepAfter"
                 dataKey="Geração Original"
                 stroke={COLORS.solar}
                 strokeWidth={1}
@@ -203,9 +203,19 @@ export function EnergyChart({ data }: EnergyChartProps) {
                 barSize={8}
               />
               
+              {/* Solar energy stored in the battery */}
+              <Area
+                type="stepAfter"
+                dataKey="Bateria Carga Solar"
+                stroke={COLORS.batteryChargeSolar}
+                strokeWidth={2}
+                fillOpacity={0.25}
+                fill={COLORS.batteryChargeSolar}
+              />
+
               {/* Battery Discharge - Red color (energy being delivered) */}
               <Area
-                type="monotone"
+                type="stepAfter"
                 dataKey="Bateria Descarga"
                 stroke={COLORS.batteryDischarge}
                 strokeWidth={2}

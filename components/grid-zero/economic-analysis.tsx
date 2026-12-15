@@ -90,8 +90,8 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
   ].filter(d => d.value > 0)
 
   const savingsData = [
-    { name: 'Diario', valor: economic.dailySavings || (economic.monthlySavings / 30), fill: '#22c55e' },
-    { name: 'Semanal', valor: (economic.dailySavings || (economic.monthlySavings / 30)) * 7, fill: '#3b82f6' },
+    { name: 'Diario', valor: economic.dailySavings || (economic.monthlySavings / (365 / 12)), fill: '#22c55e' },
+    { name: 'Semanal', valor: (economic.dailySavings || (economic.monthlySavings / (365 / 12))) * 7, fill: '#3b82f6' },
     { name: 'Mensal', valor: economic.monthlySavings, fill: '#8b5cf6' },
     { name: 'Anual', valor: economic.annualSavings, fill: '#f59e0b' },
   ]
@@ -108,7 +108,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
               </div>
               <p className="text-xs text-muted-foreground uppercase tracking-wide">Economia Diaria</p>
               <p className="text-3xl font-bold text-foreground mt-1">
-                R$ {(economic.dailySavings || economic.monthlySavings / 30).toFixed(2)}
+                R$ {(economic.dailySavings || economic.monthlySavings / (365 / 12)).toFixed(2)}
               </p>
               <p className="text-xs text-muted-foreground mt-1">/dia</p>
             </div>
@@ -346,7 +346,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia comprada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageChargeKwh || 0) * 30).toFixed(0)} kWh/mes</span>
+                    <span className="font-medium text-foreground">{((economic.dailyArbitrageChargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mes</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa fora ponta:</span>
@@ -364,7 +364,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia descarregada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageDischargeKwh || 0) * 30).toFixed(0)} kWh/mes</span>
+                    <span className="font-medium text-foreground">{((economic.dailyArbitrageDischargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mes</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa ponta:</span>
@@ -434,7 +434,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-green-600 dark:text-green-400">Eco_Solar_Direto</span>
                   <span className="text-foreground">
-                    {(economic.dailySolarDirectKwh || 0).toFixed(0)} kWh/dia × 30 × R${((tariff.peakRate + tariff.offPeakRate) / 2).toFixed(2)} = 
+                    ({economic.solarDirectPeakKwh.toFixed(1)} kWh ponta × R${tariff.peakRate.toFixed(2)} + {economic.solarDirectOffPeakKwh.toFixed(1)} kWh fora ponta × R${tariff.offPeakRate.toFixed(2)}) × 365/12 dias = 
                     <strong> R$ {(economic.solarDirectSavings || 0).toFixed(2)}</strong>
                   </span>
                 </div>

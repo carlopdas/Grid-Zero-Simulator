@@ -3,7 +3,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { EconomicResults, InvestmentConfig } from "@/lib/grid-zero-types"
+import { BatteryConfig, EconomicResults, InvestmentConfig } from "@/lib/grid-zero-types"
 import { 
   LineChart, 
   Line, 
@@ -17,15 +17,17 @@ import {
   ComposedChart
 } from "recharts"
 import { Calculator, TrendingUp, DollarSign, Clock, Target, Percent } from "lucide-react"
+import { useState } from "react"
 
 interface InvestmentAnalysisProps {
   economic: EconomicResults
+  battery: BatteryConfig
   investment: InvestmentConfig
   onInvestmentChange: (investment: InvestmentConfig) => void
 }
 
 // Calculate IRR using Newton-Raphson method
-function calculateIRR(cashFlows: number[], guess: number = 0.1, maxIterations: number = 100, tolerance: number = 0.0001): number {
+function calculateIRR(cashFlows: number[], guess: number = 0.1, maxIterations: number = 100, tolerance: number = 0.0001): number | null {
   let rate = guess
   
   for (let i = 0; i < maxIterations; i++) {
@@ -52,7 +54,7 @@ function calculateIRR(cashFlows: number[], guess: number = 0.1, maxIterations: n
     }
   }
   
-  return rate * 100
+  return null
 }
 
 // Calculate NPV
@@ -62,27 +64,33 @@ function calculateNPV(cashFlows: number[], discountRate: number): number {
   }, 0)
 }
 
-export function InvestmentAnalysis({ economic, investment, onInvestmentChange }: InvestmentAnalysisProps) {
+export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange }: InvestmentAnalysisProps) {
+  const [batteryReplacementInterval, setBatteryReplacementInterval] = useState(12)
   const annualSavings = economic.annualSavings || 0
   const totalInvestment = investment.totalInvestment || 0
   const maintenanceCost = investment.annualMaintenanceCost || 0
-  const interestRate = investment.annualInterestRate || 8
+  const interestRate = investment.annualInterestRate ?? 8
   const lifespan = investment.systemLifespan || 25
-  const tariffInflation = investment.tariffInflation || 3
+  const tariffInflation = investment.tariffInflation ?? 3
   
   // Generate cash flows
   const cashFlows: number[] = [-totalInvestment]
   const cumulativeCashFlow: number[] = [-totalInvestment]
   const npvCumulativeCashFlow: number[] = [-totalInvestment]
   
+  const batteryAnnualSavings = Math.min(annualSavings, Math.max(0, economic.batterySolarSavings + economic.arbitrageNetSavings + economic.peakShavingSavings) * 12)
+  const moduleAnnualSavings = annualSavings - batteryAnnualSavings
   for (let year = 1; year <= lifespan; year++) {
-    // Savings increase with tariff inflation
-    const adjustedSavings = annualSavings * Math.pow(1 + tariffInflation / 100, year - 1)
-    const netCashFlow = adjustedSavings - maintenanceCost
+    const yearsSinceBatteryReplacement = (year - 1) % batteryReplacementInterval
+    const moduleSavings = moduleAnnualSavings * Math.pow(1 - 0.005, year - 1)
+    const batterySavings = batteryAnnualSavings * Math.pow(1 - 0.02, yearsSinceBatteryReplacement)
+    const adjustedSavings = (moduleSavings + batterySavings) * Math.pow(1 + tariffInflation / 100, year - 1)
+    const replacementCost = battery.enabled && year % batteryReplacementInterval === 0
+      ? battery.capacity * battery.costPerKwh * battery.quantity
+      : 0
+    const netCashFlow = adjustedSavings - maintenanceCost - replacementCost
     cashFlows.push(netCashFlow)
     cumulativeCashFlow.push(cumulativeCashFlow[year - 1] + netCashFlow)
-    
-    // NPV cumulative
     const discountedCF = netCashFlow / Math.pow(1 + interestRate / 100, year)
     npvCumulativeCashFlow.push(npvCumulativeCashFlow[year - 1] + discountedCF)
   }
@@ -93,7 +101,7 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
     : 0
     
   // Find discounted payback (year when NPV cumulative becomes positive)
-  let discountedPayback = lifespan
+  let discountedPayback: number | null = null
   for (let i = 1; i < npvCumulativeCashFlow.length; i++) {
     if (npvCumulativeCashFlow[i] >= 0) {
       // Linear interpolation for more accurate payback
@@ -166,7 +174,7 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
               min={0}
               max={30}
               step={0.5}
-              value={investment.annualInterestRate || ''}
+              value={investment.annualInterestRate ?? ''}
               onChange={(e) => onInvestmentChange({ ...investment, annualInterestRate: parseFloat(e.target.value) || 0 })}
               placeholder="8"
             />
@@ -185,6 +193,18 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
             />
           </div>
           <div className="space-y-2">
+            <Label htmlFor="batteryReplacementInterval">Vida útil da bateria (anos)</Label>
+            <Input
+              id="batteryReplacementInterval"
+              type="number"
+              min={1}
+              max={30}
+              step={1}
+              value={batteryReplacementInterval}
+              onChange={(event) => setBatteryReplacementInterval(Math.max(1, Number.parseInt(event.target.value, 10) || 12))}
+            />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="inflation">Inflacao Tarifa (% a.a.)</Label>
             <Input
               id="inflation"
@@ -192,7 +212,7 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
               min={0}
               max={20}
               step={0.5}
-              value={investment.tariffInflation || ''}
+              value={investment.tariffInflation ?? ''}
               onChange={(e) => onInvestmentChange({ ...investment, tariffInflation: parseFloat(e.target.value) || 0 })}
               placeholder="3"
             />
@@ -213,7 +233,7 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
             <Target className="mx-auto mb-1 h-5 w-5 text-blue-600 dark:text-blue-400" />
             <p className="text-xs text-muted-foreground">Payback Descontado</p>
             <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
-              {discountedPayback > 0 && discountedPayback <= lifespan ? discountedPayback.toFixed(1) : '-'} anos
+              {discountedPayback === null ? 'Não se paga' : `${discountedPayback.toFixed(1)} anos`}
             </p>
           </div>
           
@@ -221,7 +241,7 @@ export function InvestmentAnalysis({ economic, investment, onInvestmentChange }:
             <Percent className="mx-auto mb-1 h-5 w-5 text-green-600 dark:text-green-400" />
             <p className="text-xs text-muted-foreground">TIR</p>
             <p className="text-xl font-bold text-green-600 dark:text-green-400">
-              {irr > 0 ? irr.toFixed(1) : '-'}%
+              {irr !== null ? `${irr.toFixed(1)}%` : '-'}
             </p>
           </div>
           

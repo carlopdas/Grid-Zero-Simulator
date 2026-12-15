@@ -72,12 +72,12 @@ export function InsightsPanel({ results, batteryEnabled }: InsightsPanelProps) {
   }
 
   if (batteryEnabled && results.storedEnergy > 0) {
-    const batteryEfficiency = (results.dischargedEnergy / results.storedEnergy) * 100
-    if (batteryEfficiency > 70) {
+    const storedEnergyUsage = (results.dischargedEnergy / results.storedEnergy) * 100
+    if (storedEnergyUsage > 70) {
       insights.push({
         type: 'success',
         title: 'Bateria Bem Utilizada',
-        description: `${batteryEfficiency.toFixed(1)}% da energia armazenada foi efetivamente utilizada, indicando bom dimensionamento do sistema de armazenamento.`
+        description: `${storedEnergyUsage.toFixed(1)}% da energia armazenada foi efetivamente utilizada, indicando bom dimensionamento do sistema de armazenamento.`
       })
     }
   }

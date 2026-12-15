@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ConsumptionProfile } from "@/lib/grid-zero-types"
 import { Upload, Zap, Calculator, Calendar } from "lucide-react"
 import { MONTH_NAMES } from "@/lib/grid-zero-types"
+import { generateSyntheticProfile } from "@/lib/simulation-engine"
 import { useRef } from "react"
 import Papa from "papaparse"
 
@@ -19,6 +20,8 @@ interface ConsumptionInputsProps {
 
 export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  const monthlyFromDaily = (daily: number) => daysInMonth.map((days) => daily * days)
 
   const handleModeChange = (mode: 'daily' | 'hourly' | 'monthly' | 'monthly-detailed') => {
     if (mode === 'daily') {
@@ -26,19 +29,18 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
       const newHourly = Array(24).fill(consumption.dailyConsumption / 24)
       onChange({ ...consumption, mode, hourlyProfile: newHourly })
     } else if (mode === 'monthly') {
-      // Single monthly value
-      onChange({ ...consumption, mode })
+      // Keep the selected profile shape while scaling it to the average daily load.
+      onChange({ ...consumption, mode, hourlyProfile: generateSyntheticProfile(consumption.type, consumption.dailyConsumption) })
     } else if (mode === 'monthly-detailed') {
-      // 12 monthly values
-      const monthlyProfile = consumption.monthlyProfile || Array(12).fill(consumption.monthlyConsumption || 3000)
-      onChange({ ...consumption, mode, monthlyProfile })
+      const monthlyProfile = consumption.monthlyProfile || monthlyFromDaily(consumption.dailyConsumption)
+      onChange({ ...consumption, mode, monthlyProfile, hourlyProfile: generateSyntheticProfile(consumption.type, consumption.dailyConsumption) })
     } else {
       onChange({ ...consumption, mode })
     }
   }
 
   const handleMonthlyChange = (value: number) => {
-    const daily = value / 30
+    const daily = (value * 12) / 365
     const monthlyProfile = Array(12).fill(value)
     onChange({
       ...consumption,
@@ -46,7 +48,7 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
       dailyConsumption: daily,
       weeklyConsumption: daily * 7,
       annualConsumption: value * 12,
-      hourlyProfile: Array(24).fill(daily / 24),
+      hourlyProfile: generateSyntheticProfile(consumption.type, daily),
       monthlyProfile
     })
   }
@@ -57,7 +59,7 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
     
     const annual = newMonthly.reduce((sum, val) => sum + val, 0)
     const avgMonthly = annual / 12
-    const daily = avgMonthly / 30
+    const daily = annual / 365
     
     onChange({
       ...consumption,
@@ -67,26 +69,33 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
       dailyConsumption: daily,
       weeklyConsumption: daily * 7,
       annualConsumption: annual,
-      hourlyProfile: Array(24).fill(daily / 24)
+      hourlyProfile: generateSyntheticProfile(consumption.type, daily)
     })
   }
 
   const handleTypeChange = (type: 'comercial' | 'industrial' | 'residencial' | 'personalizado') => {
-    onChange({ ...consumption, type })
+    const hourlyProfile = consumption.mode === 'hourly'
+      ? consumption.hourlyProfile
+      : generateSyntheticProfile(type, consumption.dailyConsumption)
+    onChange({ ...consumption, type, hourlyProfile })
   }
 
   const handleDailyChange = (value: number) => {
-    const newHourly = consumption.mode === 'daily' 
-      ? Array(24).fill(value / 24)
-      : consumption.hourlyProfile
-    
+    const newHourly = consumption.mode === 'hourly'
+      ? consumption.hourlyProfile
+      : generateSyntheticProfile(consumption.type, value)
+    const monthlyProfile = monthlyFromDaily(value)
+    const annual = monthlyProfile.reduce((sum, month) => sum + month, 0)
+    const monthlyAverage = annual / 12
+
     onChange({
       ...consumption,
       dailyConsumption: value,
       weeklyConsumption: value * 7,
-      monthlyConsumption: value * 30,
-      annualConsumption: value * 365,
-      hourlyProfile: newHourly
+      monthlyConsumption: monthlyAverage,
+      annualConsumption: annual,
+      hourlyProfile: newHourly,
+      monthlyProfile
     })
   }
 
@@ -103,8 +112,9 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
       hourlyProfile: newHourly,
       dailyConsumption: daily,
       weeklyConsumption: daily * 7,
-      monthlyConsumption: daily * 30,
-      annualConsumption: daily * 365
+      monthlyConsumption: (monthlyFromDaily(daily).reduce((sum, month) => sum + month, 0)) / 12,
+      annualConsumption: monthlyFromDaily(daily).reduce((sum, month) => sum + month, 0),
+      monthlyProfile: monthlyFromDaily(daily)
     })
   }
 
@@ -112,19 +122,25 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
     const file = event.target.files?.[0]
     if (!file) return
 
-    Papa.parse(file, {
+    Papa.parse<Record<string, string>>(file, {
       header: true,
       complete: (results) => {
-        const hourlyProfile: number[] = Array(24).fill(0)
-        results.data.forEach((row: Record<string, string>) => {
-          const hour = parseInt(row.hora || row.hour || '0')
-          const load = parseFloat(row.carga || row.load || row.consumo || row.kWh || '0')
-          if (hour >= 0 && hour < 24 && !isNaN(load)) {
-            hourlyProfile[hour] = load
+        const hourlySums: number[] = Array(24).fill(0)
+        const hourlyCounts: number[] = Array(24).fill(0)
+        results.data.forEach((row) => {
+          const rawHour = (row.hora || row.hour || '').trim()
+          if (!rawHour) return
+          const hour = Number.parseInt(rawHour, 10)
+          const load = Number.parseFloat(row.carga || row.load || row.consumo || row.kWh || '')
+          if (hour >= 0 && hour < 24 && Number.isFinite(load)) {
+            hourlySums[hour] += load
+            hourlyCounts[hour] += 1
           }
         })
-        
+        const hourlyProfile = hourlySums.map((sum, hour) => hourlyCounts[hour] ? sum / hourlyCounts[hour] : 0)
         const daily = hourlyProfile.reduce((a, b) => a + b, 0)
+        const monthlyProfile = monthlyFromDaily(daily)
+        const annual = monthlyProfile.reduce((sum, month) => sum + month, 0)
         onChange({
           ...consumption,
           mode: 'hourly',
@@ -132,8 +148,9 @@ export function ConsumptionInputs({ consumption, onChange }: ConsumptionInputsPr
           hourlyProfile,
           dailyConsumption: daily,
           weeklyConsumption: daily * 7,
-          monthlyConsumption: daily * 30,
-          annualConsumption: daily * 365
+          monthlyConsumption: annual / 12,
+          monthlyProfile,
+          annualConsumption: annual
         })
       }
     })

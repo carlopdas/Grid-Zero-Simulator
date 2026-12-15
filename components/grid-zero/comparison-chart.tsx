@@ -10,21 +10,6 @@ interface ComparisonChartProps {
 }
 
 export function ComparisonChart({ results }: ComparisonChartProps) {
-  const data = [
-    {
-      name: 'Cenário Original',
-      'Exportação Potencial': results.potentialExport,
-      'Aproveitada': results.selfConsumption,
-      fill: 'oklch(0.7 0.15 45)'
-    },
-    {
-      name: 'Grid Zero',
-      'Curtailed': results.curtailedEnergy,
-      'Aproveitada': results.effectivelyUsed,
-      fill: 'oklch(0.55 0.18 145)'
-    }
-  ]
-
   const comparisonData = [
     {
       category: 'Exportação Potencial',

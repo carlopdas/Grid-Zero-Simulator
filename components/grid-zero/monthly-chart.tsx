@@ -1,7 +1,8 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { SimulationResults, MONTH_NAMES, GenerationData } from "@/lib/grid-zero-types"
+import { SimulationInputs, SimulationResults, MONTH_NAMES, GenerationData } from "@/lib/grid-zero-types"
+import { runGridZeroSimulation } from "@/lib/simulation-engine"
 import { 
   ComposedChart, 
   Bar,
@@ -19,6 +20,7 @@ interface MonthlyChartProps {
   results: SimulationResults
   monthlyConsumption?: number[]
   generation?: GenerationData
+  simulationInputs: SimulationInputs
 }
 
 // Colors for charts
@@ -29,35 +31,36 @@ const COLORS = {
   curtailed: '#ef4444',
 }
 
-export function MonthlyChart({ results, monthlyConsumption, generation }: MonthlyChartProps) {
-  // Generate monthly data based on daily simulation and seasonal irradiance
-  const dailyGeneration = results.totalGenerated
-  const dailyConsumption = results.totalConsumed
-  const dailyCurtailed = results.curtailedEnergy
-  const dailyImport = results.gridImport
-  
-  // Get monthly generation from generation data if available (uses seasonal irradiance)
-  const monthlyGenerationFromSeasonality = generation?.monthlyGeneration
-  
-  // Create 12-month data
+export function MonthlyChart({ results, monthlyConsumption, generation, simulationInputs }: MonthlyChartProps) {
+  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  const baseDailyLoad = simulationInputs.consumption.hourlyProfile.reduce((sum, value) => sum + value, 0)
+
   const chartData = MONTH_NAMES.map((month, index) => {
-    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
-    
-    // Use monthly generation with seasonality if available, otherwise fall back to daily * days
-    const monthlyGen = monthlyGenerationFromSeasonality?.[index] || (dailyGeneration * daysInMonth)
-    const monthlyCons = (monthlyConsumption?.[index] || dailyConsumption * daysInMonth)
-    
-    // Calculate curtailed and import proportionally
-    const generationRatio = monthlyGen / (dailyGeneration * daysInMonth || 1)
-    const monthlyCurtailed = dailyCurtailed * daysInMonth * generationRatio
-    const monthlyImportCalc = Math.max(0, monthlyCons - monthlyGen + monthlyCurtailed)
-    
+    const days = daysInMonth[index]
+    const monthlyCons = monthlyConsumption?.[index] ?? simulationInputs.consumption.dailyConsumption * days
+    const dailyLoad = monthlyCons / days
+    const hourlyLoad = simulationInputs.consumption.hourlyProfile.map((value) =>
+      baseDailyLoad > 0 ? value * dailyLoad / baseDailyLoad : dailyLoad / 24
+    )
+    const monthGeneration = generation?.monthlyGeneration[index] ?? results.totalGenerated * days
+    const generationProfile = generation?.monthlyHourlyProfiles?.[index] ?? generation?.hourlyGeneration ?? simulationInputs.generation.hourlyGeneration
+    const baseDailyGeneration = generationProfile.reduce((sum, value) => sum + value, 0)
+    const hourlyGeneration = generationProfile.map((value) =>
+      baseDailyGeneration > 0 ? value * (monthGeneration / days) / baseDailyGeneration : 0
+    )
+    const monthlyResults = runGridZeroSimulation({
+      ...simulationInputs,
+      consumption: { ...simulationInputs.consumption, dailyConsumption: dailyLoad, hourlyProfile: hourlyLoad },
+      generation: { ...simulationInputs.generation, ...(generation ?? {}), hourlyGeneration }
+    })
+
     return {
       mes: month.substring(0, 3),
-      'Geracao Solar': Math.round(monthlyGen),
+      'Geracao Solar': Math.round(monthlyResults.totalGenerated * days),
       'Consumo': Math.round(monthlyCons),
-      'Importacao Rede': Math.round(monthlyImportCalc),
-      'Curtailed': Math.round(monthlyCurtailed),
+      'Importacao Rede': Math.round(monthlyResults.gridImport * days),
+      'Curtailed': Math.round(monthlyResults.curtailedEnergy * days),
+      'Descarga da Bateria': Math.round(monthlyResults.dischargedEnergy * days),
     }
   })
 
@@ -132,6 +135,14 @@ export function MonthlyChart({ results, monthlyConsumption, generation }: Monthl
                 dot={false}
               />
               
+              <Line
+                type="monotone"
+                dataKey="Descarga da Bateria"
+                stroke={COLORS.import}
+                strokeWidth={2}
+                dot={false}
+              />
+              
               {/* Curtailed line */}
               <Line
                 type="monotone"
@@ -145,7 +156,7 @@ export function MonthlyChart({ results, monthlyConsumption, generation }: Monthl
         </div>
         
         {/* Annual Summary */}
-        <div className="mt-4 grid grid-cols-4 gap-3 rounded-xl bg-secondary p-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-secondary p-4 sm:grid-cols-5">
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Geracao Anual</p>
             <p className="text-lg font-bold text-amber-500">
@@ -162,6 +173,12 @@ export function MonthlyChart({ results, monthlyConsumption, generation }: Monthl
             <p className="text-xs text-muted-foreground uppercase">Importacao Anual</p>
             <p className="text-lg font-bold text-slate-500">
               {(chartData.reduce((sum, d) => sum + d['Importacao Rede'], 0) / 1000).toFixed(1)} MWh
+            </p>
+          </div>
+          <div className="text-center">
+            <p className="text-xs text-muted-foreground uppercase">Descarga Bateria Anual</p>
+            <p className="text-lg font-bold text-slate-500">
+              {(chartData.reduce((sum, d) => sum + d['Descarga da Bateria'], 0) / 1000).toFixed(1)} MWh
             </p>
           </div>
           <div className="text-center">

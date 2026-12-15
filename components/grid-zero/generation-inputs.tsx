@@ -119,12 +119,16 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
     const newHourly = [...generation.hourlyGeneration]
     newHourly[hour] = value
     const daily = newHourly.reduce((a, b) => a + b, 0)
+    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    const monthlyGeneration = daysInMonth.map((days) => daily * days)
+    const annualGeneration = monthlyGeneration.reduce((sum, month) => sum + month, 0)
     onChange({
       ...generation,
       mode: 'manual',
       hourlyGeneration: newHourly,
-      annualGeneration: daily * 365,
-      monthlyAverage: daily * 30
+      monthlyGeneration,
+      annualGeneration,
+      monthlyAverage: annualGeneration / 12
     })
   }
 
@@ -166,25 +170,33 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
     const file = event.target.files?.[0]
     if (!file) return
 
-    Papa.parse(file, {
+    Papa.parse<Record<string, string>>(file, {
       header: true,
       complete: (results) => {
-        const hourlyGeneration: number[] = Array(24).fill(0)
-        results.data.forEach((row: Record<string, string>) => {
-          const hour = parseInt(row.hora || row.hour || '0')
-          const gen = parseFloat(row.geracao || row.generation || row.kW || row.kWh || '0')
-          if (hour >= 0 && hour < 24 && !isNaN(gen)) {
-            hourlyGeneration[hour] = gen
+        const hourlySums = Array(24).fill(0)
+        const hourlyCounts = Array(24).fill(0)
+        results.data.forEach((row) => {
+          const rawHour = (row.hora || row.hour || '').trim()
+          if (!rawHour) return
+          const hour = Number.parseInt(rawHour.split(':')[0], 10)
+          const gen = Number.parseFloat(row.geracao || row.generation || row.kW || row.kWh || '')
+          if (hour >= 0 && hour < 24 && Number.isFinite(gen)) {
+            hourlySums[hour] += gen
+            hourlyCounts[hour] += 1
           }
         })
-        
+        const hourlyGeneration = hourlySums.map((sum, hour) => hourlyCounts[hour] ? sum / hourlyCounts[hour] : 0)
         const daily = hourlyGeneration.reduce((a, b) => a + b, 0)
+        const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        const monthlyGeneration = daysInMonth.map((days) => daily * days)
+        const annualGeneration = monthlyGeneration.reduce((sum, month) => sum + month, 0)
         onChange({
           ...generation,
           mode: 'manual',
           hourlyGeneration,
-          annualGeneration: daily * 365,
-          monthlyAverage: daily * 30
+          monthlyGeneration,
+          annualGeneration,
+          monthlyAverage: annualGeneration / 12
         })
       }
     })

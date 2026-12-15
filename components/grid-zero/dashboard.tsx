@@ -76,9 +76,10 @@ const defaultGeneration: GenerationData = {
   irradiance: defaultIrradiance,
   annualGeneration: 0,
   monthlyAverage: 0,
-  monthlyGeneration: DEFAULT_MONTHLY_IRRADIANCE.map(irr => 
-    generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * 30
-  )
+  monthlyGeneration: DEFAULT_MONTHLY_IRRADIANCE.map((irr, index) => {
+    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
+    return generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * daysInMonth
+  })
 }
 
 const defaultBattery: BatteryConfig = {
@@ -496,7 +497,7 @@ export function GridZeroDashboard() {
                 {battery.enabled && (
                   <BatteryChart 
                     data={results.hourlyData} 
-                    minSoc={battery.minSoc} 
+                    minSoc={Math.max(battery.minSoc, 100 - battery.dod, battery.arbitrageMinSoc)} 
                   />
                 )}
               </div>
@@ -505,6 +506,7 @@ export function GridZeroDashboard() {
                 results={results} 
                 monthlyConsumption={consumption.monthlyProfile}
                 generation={generation}
+                simulationInputs={{ consumption, generation, windowClipping, battery, generator, tariff, analysisMode }}
               />
               <InsightsPanel 
                 results={results} 
@@ -526,8 +528,9 @@ export function GridZeroDashboard() {
                 tariff={tariff} 
               />
               <InvestmentAnalysis
-                economic={results.economic}
-                investment={investment}
+  economic={results.economic}
+  battery={battery}
+  investment={investment}
                 onInvestmentChange={setInvestment}
               />
             </motion.div>
