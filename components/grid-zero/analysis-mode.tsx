@@ -1,5 +1,6 @@
 "use client"
 
+import { motion } from "framer-motion"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -38,15 +39,15 @@ export function AnalysisModeSelector({ mode, onChange }: AnalysisModeProps) {
   ]
 
   return (
-    <Card className="glass-card border-0 animate-fade-in-up">
+    <Card className="glass-card section-green animate-fade-in-up">
       <CardHeader className="pb-4">
-        <CardTitle className="flex items-center gap-2 text-lg text-foreground">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#3b82f6]/20 to-[#8b5cf6]/20">
-            <Settings2 className="h-4 w-4 text-blue-400" />
+        <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30">
+            <Settings2 className="h-4 w-4 text-green-600 dark:text-green-400" />
           </div>
-          Modo de Análise
+          Modo de Analise
         </CardTitle>
-        <CardDescription className="text-muted-foreground">
+        <CardDescription className="text-sm text-muted-foreground">
           Selecione o tipo de sistema a ser simulado
         </CardDescription>
       </CardHeader>
@@ -56,32 +57,44 @@ export function AnalysisModeSelector({ mode, onChange }: AnalysisModeProps) {
           onValueChange={(value) => onChange(value as AnalysisMode)}
           className="grid grid-cols-1 gap-4 sm:grid-cols-3"
         >
-          {modes.map((m) => {
+          {modes.map((m, index) => {
             const Icon = m.icon
             const isSelected = mode === m.value
             return (
-              <Label
+              <motion.div
                 key={m.value}
-                htmlFor={m.value}
-                className={cn(
-                  "flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 p-4 text-center transition-all backdrop-blur-sm",
-                  isSelected 
-                    ? "border-[#3b82f6]/50 bg-gradient-to-br from-[#3b82f6]/10 to-[#8b5cf6]/10" 
-                    : "border-white/10 bg-white/5 hover:border-[#3b82f6]/30 hover:bg-white/10"
-                )}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1, duration: 0.3 }}
+                whileHover={{ y: -4 }}
+                whileTap={{ scale: 0.98 }}
               >
-                <RadioGroupItem value={m.value} id={m.value} className="sr-only" />
-                <div className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-full",
-                  isSelected ? "bg-gradient-to-br from-[#3b82f6]/20 to-[#8b5cf6]/20" : "bg-white/5"
-                )}>
-                  <Icon className={cn("h-6 w-6", isSelected ? m.color : "text-muted-foreground")} />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">{m.label}</p>
-                  <p className="text-xs text-muted-foreground">{m.description}</p>
-                </div>
-              </Label>
+                <Label
+                  htmlFor={m.value}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-center gap-3 rounded-xl border-2 p-4 text-center transition-all h-full",
+                    isSelected 
+                      ? "border-green-500 bg-green-50 dark:bg-green-900/20 shadow-sm" 
+                      : "border-border bg-card hover:border-green-300 dark:hover:border-green-700 hover:bg-green-50/50 dark:hover:bg-green-900/10"
+                  )}
+                >
+                  <RadioGroupItem value={m.value} id={m.value} className="sr-only" />
+                  <motion.div 
+                    className={cn(
+                      "flex h-12 w-12 items-center justify-center rounded-full",
+                      isSelected ? "bg-green-100 dark:bg-green-900/30" : "bg-secondary"
+                    )}
+                    animate={isSelected ? { scale: [1, 1.1, 1] } : {}}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <Icon className={cn("h-6 w-6", isSelected ? "text-green-600 dark:text-green-400" : "text-muted-foreground")} />
+                  </motion.div>
+                  <div>
+                    <p className="font-medium text-foreground">{m.label}</p>
+                    <p className="text-xs text-muted-foreground">{m.description}</p>
+                  </div>
+                </Label>
+              </motion.div>
             )
           })}
         </RadioGroup>

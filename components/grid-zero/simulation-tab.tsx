@@ -1,106 +1,149 @@
 "use client"
 
+import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { HourlySimulationResult } from "@/lib/grid-zero-types"
-import { Play, Clock } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { DayResult, HourlySimulationResult, MonthAgg, SimulationInputs, TariffConfig } from "@/lib/grid-zero-types"
+import { DaySelector } from "./day-selector"
+import { EnergyChart } from "./energy-chart"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Play, Clock, Download, AlertTriangle } from "lucide-react"
+import { fmtBRL, fmtNum } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 interface SimulationTabProps {
   data: HourlySimulationResult[]
   isRunning: boolean
+  tariff: TariffConfig
+  months?: MonthAgg[]
+  inputs?: SimulationInputs
+  projectName?: string
+  gridChargeShortfallKwh?: number
+  days?: DayResult[]
+  selectedDate?: string
+  onSelectDate?: (date: string) => void
 }
 
-export function SimulationTab({ data, isRunning }: SimulationTabProps) {
+export function SimulationTab({ data, isRunning, tariff, months = [], inputs, projectName = 'projeto', gridChargeShortfallKwh = 0, days = [], selectedDate = '', onSelectDate = () => {} }: SimulationTabProps) {
+  const [exporting, setExporting] = useState(false)
+  const [view, setView] = useState<'table' | 'chart'>(() => {
+    if (typeof window === 'undefined') return 'table'
+    try { return localStorage.getItem('gridzero:ui:simulation-view') === 'chart' ? 'chart' : 'table' } catch { return 'table' }
+  })
+  const changeView = (next: string) => {
+    if (next !== 'table' && next !== 'chart') return
+    setView(next)
+    try { localStorage.setItem('gridzero:ui:simulation-view', next) } catch { /* storage may be unavailable */ }
+  }
+  const defaultDay = days.find((day) => day.day.month === new Date().getMonth() && day.day.weekday === 3 && day.day.isBusinessDay)
+    ?? days.find((day) => day.day.month === new Date().getMonth() && day.day.isBusinessDay)
+    ?? days.find((day) => day.day.isBusinessDay)
+    ?? days[0]
+  const selectedDay = days.find((day) => day.day.date === selectedDate) ?? defaultDay
+  const exportData = selectedDay?.hourlyData ?? data
+  const totals = data.reduce((acc, row) => ({
+    generation: acc.generation + row.originalGeneration,
+    useful: acc.useful + row.usefulGeneration,
+    load: acc.load + row.load,
+    curtailed: acc.curtailed + row.curtailed,
+    chargeSolar: acc.chargeSolar + row.batteryChargeSolar,
+    chargeGrid: acc.chargeGrid + row.batteryChargeGrid,
+    discharge: acc.discharge + row.batteryDischarge,
+    gridImport: acc.gridImport + row.gridImport,
+    cost: acc.cost + row.gridImport * (row.isPeakHour ? tariff.peakRate : tariff.offPeakRate),
+  }), { generation: 0, useful: 0, load: 0, curtailed: 0, chargeSolar: 0, chargeGrid: 0, discharge: 0, gridImport: 0, cost: 0 })
+  const exportTotals = exportData.reduce((acc, row) => ({
+    generation: acc.generation + row.originalGeneration,
+    useful: acc.useful + row.usefulGeneration,
+    load: acc.load + row.load,
+    curtailed: acc.curtailed + row.curtailed,
+    chargeSolar: acc.chargeSolar + row.batteryChargeSolar,
+    chargeGrid: acc.chargeGrid + row.batteryChargeGrid,
+    discharge: acc.discharge + row.batteryDischarge,
+    gridImport: acc.gridImport + row.gridImport,
+    cost: acc.cost + row.gridImport * (row.isPeakHour ? tariff.peakRate : tariff.offPeakRate),
+  }), { generation: 0, useful: 0, load: 0, curtailed: 0, chargeSolar: 0, chargeGrid: 0, discharge: 0, gridImport: 0, cost: 0 })
+
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      const ExcelJS = await import('exceljs')
+      const workbook = new ExcelJS.Workbook()
+      const addSheet = (name: string, rows: Record<string, string | number>[]) => {
+        const sheet = workbook.addWorksheet(name)
+        const headers = Object.keys(rows[0] ?? {})
+        sheet.addRow(headers)
+        rows.forEach((row) => sheet.addRow(headers.map((header) => row[header] ?? '')))
+        sheet.views = [{ state: 'frozen', ySplit: 1 }]
+        sheet.getRow(1).font = { bold: true }
+        sheet.columns = headers.map((header, index) => ({ width: Math.max(header.length + 2, ...rows.map((row) => String(row[header] ?? '').length + 2), 12), style: { numFmt: header.includes('(R$') || header.includes('(R$/') ? 'R$ #,##0.00' : header.includes('(kWh)') ? '#,##0.0' : 'General' }, ...(index === 0 ? {} : {}) }))
+        return sheet
+      }
+      const hourlyRows: Record<string, string | number>[] = exportData.map((row) => {
+        const rate = row.isPeakHour ? tariff.peakRate : tariff.offPeakRate
+        return { Hora: `${String(row.hour).padStart(2, '0')}:00`, Posto: row.isPeakHour ? 'P' : 'FP', 'Carga (kWh)': row.load, 'Solar original (kWh)': row.originalGeneration, 'Solar útil (kWh)': row.usefulGeneration, 'Curtailment (kWh)': row.curtailed, 'Carga bateria solar (kWh)': row.batteryChargeSolar, 'Carga bateria rede (kWh)': row.batteryChargeGrid, 'Descarga (kWh)': row.batteryDischarge, 'SOC (%)': row.soc, 'Importação (kWh)': row.gridImport, 'Tarifa (R$/kWh)': rate, 'Custo (R$)': row.gridImport * rate }
+      })
+      hourlyRows.push({ Hora: 'TOTAL', Posto: '', 'Carga (kWh)': exportTotals.load, 'Solar original (kWh)': exportTotals.generation, 'Solar útil (kWh)': exportTotals.useful, 'Curtailment (kWh)': exportTotals.curtailed, 'Carga bateria solar (kWh)': exportTotals.chargeSolar, 'Carga bateria rede (kWh)': exportTotals.chargeGrid, 'Descarga (kWh)': exportTotals.discharge, 'SOC (%)': '', 'Importação (kWh)': exportTotals.gridImport, 'Tarifa (R$/kWh)': '', 'Custo (R$)': exportTotals.cost })
+      const dayLabel = selectedDay?.day.date ? selectedDay.day.date.slice(8, 10) + '-' + selectedDay.day.date.slice(5, 7) : new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-')
+      addSheet(`Dia ${dayLabel}`, hourlyRows)
+      addSheet('Resumo mensal', months.map((month) => ({ Mês: month.month + 1, Dias: month.days, 'Dias úteis': month.businessDays, 'Carga (kWh)': month.load, 'Geração FV (kWh)': month.generationOriginal, 'Importação ponta (kWh)': month.importPeak, 'Importação fora ponta (kWh)': month.importOffPeak, 'Fatura antes (R$)': month.billBefore.total, 'Fatura depois (R$)': month.billAfter.total, 'Economia (R$)': month.savings })))
+      addSheet('Entradas', inputs ? [{ Projeto: projectName, 'Modo de análise': inputs.analysisMode, Consumo: inputs.consumption.annualConsumption, 'Potência FV (kWp)': inputs.generation.installedPower, 'Bateria (kWh)': inputs.battery.enabled ? inputs.battery.capacity * (inputs.battery.quantity ?? 1) : 0, 'Tarifa ponta': tariff.peakRate, 'Tarifa fora ponta': tariff.offPeakRate }] : [])
+      const buffer = await workbook.xlsx.writeBuffer()
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const slug = projectName.toLowerCase().replace(/[^a-z0-9-]+/g, '-') || 'projeto'
+      link.href = url
+      link.download = `gridzero-${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`
+      link.click()
+      URL.revokeObjectURL(url)
+    } finally { setExporting(false) }
+  }
+
   return (
-    <Card className="glass-card border-0 animate-fade-in-up">
+    <Card className="glass-card section-blue animate-fade-in-up">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg text-foreground">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#3b82f6]/20 to-[#8b5cf6]/20">
-            <Play className="h-4 w-4 text-blue-400" />
-          </div>
-          Simulação Temporal
-          {isRunning && (
-            <Badge variant="outline" className="ml-2 animate-pulse">
-              Processando...
-            </Badge>
-          )}
+        <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
+          <div className="flex size-8 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-900/30"><Play className="size-4 text-blue-600 dark:text-blue-400" /></div>
+          Simulação temporal
+          {isRunning && <Badge variant="outline" className="animate-pulse">Processando…</Badge>}
         </CardTitle>
-        <CardDescription className="text-muted-foreground">
-          Resultados horários da simulação BESS
-        </CardDescription>
+        <CardDescription>Valores horários; custo calculado pela tarifa de cada posto.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <ScrollArea className="h-[500px] rounded-2xl border border-white/10 bg-white/5">
-          <Table>
-            <TableHeader className="sticky top-0 bg-slate-900/90 backdrop-blur z-10">
-              <TableRow>
-                <TableHead className="w-20">
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    Hora
-                  </div>
-                </TableHead>
-                <TableHead className="text-right">Geração Original</TableHead>
-                <TableHead className="text-right">Geração Útil</TableHead>
-                <TableHead className="text-right">Carga</TableHead>
-                <TableHead className="text-right">Curtailed</TableHead>
-                <TableHead className="text-right">SOC</TableHead>
-                <TableHead className="text-right">Bat. Carga</TableHead>
-                <TableHead className="text-right">Bat. Descarga</TableHead>
-                <TableHead className="text-right">Gerador</TableHead>
-                <TableHead className="text-right">Déficit</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((row) => (
-                <TableRow key={row.hour} className="hover:bg-muted/30">
-                  <TableCell className="font-medium">
-                    {row.hour.toString().padStart(2, '0')}:00
-                  </TableCell>
-                  <TableCell className="text-right text-solar">
-                    {row.originalGeneration.toFixed(2)} kW
-                  </TableCell>
-                  <TableCell className="text-right text-primary">
-                    {row.usefulGeneration.toFixed(2)} kW
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {row.load.toFixed(2)} kW
-                  </TableCell>
-                  <TableCell className="text-right text-destructive">
-                    {row.curtailed > 0 ? `${row.curtailed.toFixed(2)} kW` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right text-battery">
-                    {row.soc > 0 ? `${row.soc.toFixed(1)}%` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right text-primary">
-                    {row.batteryCharge > 0 ? `${row.batteryCharge.toFixed(2)} kW` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right text-accent">
-                    {row.batteryDischarge > 0 ? `${row.batteryDischarge.toFixed(2)} kW` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right text-orange-500">
-                    {row.generatorOutput > 0 ? `${row.generatorOutput.toFixed(2)} kW` : '-'}
-                  </TableCell>
-                  <TableCell className="text-right text-destructive">
-                    {row.deficit > 0 ? `${row.deficit.toFixed(2)} kW` : '-'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </ScrollArea>
-        
-        <div className="mt-4 rounded-2xl bg-secondary p-4 backdrop-blur-sm">
-          <h4 className="mb-2 text-sm font-medium text-foreground">Legenda</h4>
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <span><span className="inline-block w-3 h-3 rounded-full bg-amber-500 mr-1"></span>Geração Original (PVsyst)</span>
-            <span><span className="inline-block w-3 h-3 rounded-full bg-blue-500 mr-1"></span>Geração Útil (Grid Zero)</span>
-            <span><span className="inline-block w-3 h-3 rounded-full bg-red-500 mr-1"></span>Energia Curtailed</span>
-            <span><span className="inline-block w-3 h-3 rounded-full bg-emerald-500 mr-1"></span>Estado de Carga Bateria</span>
-          </div>
-        </div>
+      <CardContent className="flex flex-col gap-4">
+        {isRunning ? <div className="flex flex-col gap-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div> : data.length === 0 ? <p className="text-sm text-muted-foreground">Preencha consumo e tarifas para visualizar a simulação horária.</p> : <>
+          {days.length > 0 && <DaySelector days={days} selectedDate={selectedDate} onSelectDate={onSelectDate} />}
+          <ToggleGroup type="single" value={view} onValueChange={changeView} aria-label="Visualização da simulação"><ToggleGroupItem value="table" aria-pressed={view === 'table'}>Tabela temporal</ToggleGroupItem><ToggleGroupItem value="chart" aria-pressed={view === 'chart'}>Gráfico</ToggleGroupItem></ToggleGroup>
+          {view === 'chart' ? <EnergyChart data={data} contractedDemand={tariff.contractedDemand} /> : <>
+          {gridChargeShortfallKwh > 0.01 && <Alert><AlertTriangle className="size-4" /><AlertTitle>Bateria não chegou ao alvo</AlertTitle><AlertDescription>Faltaram {fmtNum(gridChargeShortfallKwh)} kWh pela demanda contratada ou pelo limite de compra.</AlertDescription></Alert>}
+          <div className="flex justify-end"><Button variant="outline" size="sm" onClick={exportExcel} disabled={exporting}><Download data-icon="inline-start" />{exporting ? 'Preparando Excel…' : 'Exportar Excel'}</Button></div>
+          <ScrollArea className="w-full rounded-xl border border-border">
+            <Table className="min-w-[1380px]">
+              <TableHeader className="sticky top-0 z-10 bg-secondary/90 backdrop-blur"><TableRow>
+                {['Hora','Posto','Carga','Solar original','Solar útil','Curtailment','Carga bat. solar','Carga bat. rede','Descarga','SOC %','Importação','Tarifa R$/kWh','Custo R$'].map((heading, index) => <TableHead key={heading} className={cn(index === 0 && 'sticky left-0 z-20 bg-secondary', index > 1 && 'text-right')}>{heading}</TableHead>)}
+              </TableRow></TableHeader>
+              <TableBody>
+                {data.map((row) => {
+                  const rate = row.isPeakHour ? tariff.peakRate : tariff.offPeakRate
+                  return <TableRow key={row.hour} className={cn(row.isPeakHour && 'bg-muted/40')}>
+                    <TableCell className="sticky left-0 bg-card font-medium">{String(row.hour).padStart(2, '0')}:00</TableCell>
+                    <TableCell><Badge variant={row.isPeakHour ? 'default' : 'secondary'}>{row.isPeakHour ? 'P' : 'FP'}</Badge></TableCell>
+                    <TableCell className="text-right">{fmtNum(row.load)}</TableCell><TableCell className="text-right">{fmtNum(row.originalGeneration)}</TableCell><TableCell className="text-right">{fmtNum(row.usefulGeneration)}</TableCell>
+                    <TableCell className="text-right">{fmtNum(row.curtailed)}</TableCell><TableCell className="text-right">{fmtNum(row.batteryChargeSolar)}</TableCell><TableCell className="text-right">{fmtNum(row.batteryChargeGrid)}</TableCell><TableCell className="text-right">{fmtNum(row.batteryDischarge)}</TableCell>
+                    <TableCell className="text-right">{row.soc > 0 ? `${fmtNum(row.soc)}%` : '—'}</TableCell><TableCell className="text-right">{fmtNum(row.gridImport)}</TableCell><TableCell className="text-right">{fmtNum(rate, 4)}</TableCell><TableCell className="text-right">{fmtBRL(row.gridImport * rate, true)}</TableCell>
+                  </TableRow>
+                })}
+                <TableRow className="border-t-2 bg-secondary/50 font-semibold"><TableCell className="sticky left-0 bg-secondary">TOTAL</TableCell><TableCell>—</TableCell><TableCell className="text-right">{fmtNum(totals.load)}</TableCell><TableCell className="text-right">{fmtNum(totals.generation)}</TableCell><TableCell className="text-right">{fmtNum(totals.useful)}</TableCell><TableCell className="text-right">{fmtNum(totals.curtailed)}</TableCell><TableCell className="text-right">{fmtNum(totals.chargeSolar)}</TableCell><TableCell className="text-right">{fmtNum(totals.chargeGrid)}</TableCell><TableCell className="text-right">{fmtNum(totals.discharge)}</TableCell><TableCell className="text-right">{data[0]?.soc ? `${fmtNum(data[0].soc)}% → ${fmtNum(data[data.length - 1]?.soc)}%` : '—'}</TableCell><TableCell className="text-right">{fmtNum(totals.gridImport)}</TableCell><TableCell className="text-right">—</TableCell><TableCell className="text-right">{fmtBRL(totals.cost, true)}</TableCell></TableRow>
+              </TableBody>
+            </Table>
+          </ScrollArea>
+          </>}
+        </>}
       </CardContent>
     </Card>
   )

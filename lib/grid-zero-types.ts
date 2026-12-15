@@ -1,27 +1,80 @@
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+export type TabKey = 'consumption' | 'battery' | 'pv' | 'tariff' | 'simulation' | 'results' | 'economic' | 'report'
+
+export interface LoadProfileDef { id: string; name: string; hourly: number[] }
+export interface WeeklyConsumption {
+  profiles: LoadProfileDef[]
+  dayAssignment: Record<Weekday, string | null>
+  monthlyMode: 'factor' | 'kwh'
+  monthlyFactor: number[]
+  monthlyKwh: number[]
+}
+
 export interface ConsumptionProfile {
-  mode: 'daily' | 'hourly'
+  mode: 'daily' | 'hourly' | 'monthly' | 'monthly-detailed'
   type: 'comercial' | 'industrial' | 'residencial' | 'personalizado'
   dailyConsumption: number
   weeklyConsumption: number
   monthlyConsumption: number
   annualConsumption: number
   hourlyProfile: number[]
+  monthlyProfile: number[] // 12 values, one per month
+  weekly?: WeeklyConsumption
 }
 
 export interface IrradianceData {
   mode: 'annual' | 'monthly'
   annualAverage: number
-  monthlyValues: number[]
+  monthlyValues: number[] // kWh/m²/dia for each month
 }
+
+// Default monthly irradiance values for Brazil (typical values)
+export const DEFAULT_MONTHLY_IRRADIANCE = [5.8, 5.6, 5.4, 5.0, 4.6, 4.4, 4.5, 4.9, 5.2, 5.5, 5.7, 5.9]
 
 export interface GenerationData {
   mode: 'synthetic' | 'manual'
+  seasonalityMode: 'auto' | 'manual-monthly' // New: how to apply seasonality
   hourlyGeneration: number[]
+  monthlyHourlyProfiles?: number[][] // 12 arrays of 24 hours for manual monthly mode
   installedPower: number
   performanceRatio: number
   irradiance: IrradianceData
   annualGeneration: number
   monthlyAverage: number
+  monthlyGeneration: number[] // 12 values - one per month
+  inputMode?: 'calculated' | 'manual' | 'imported'
+  lossMode?: 'pr' | 'detailed'
+  losses?: { temperature: number; soiling: number; dcCabling: number; acCabling: number; inverter: number; mismatch: number; shading: number; availability: number }
+  manualMode?: 'monthly' | 'daily'
+  manualMonthlyKwh?: number[]
+  manualDailyKwh?: number[]
+  inverterAcPowerKw?: number
+  moduleDegradationFirstYear?: number
+  moduleDegradationAnnual?: number
+  latitude?: number
+  longitude?: number
+}
+
+export interface BatteryCatalogEntry {
+  id: string
+  manufacturer: string
+  model: string
+  chemistry: string | null
+  nominalEnergy: number | null
+  usableEnergy: number | null
+  nominalVoltage: number | null
+  chargePower: number | null
+  dischargePower: number | null
+  cRate: number | null
+  efficiency: number | null
+  dod: number | null
+  cycles: number | null
+  warrantyCycles: number | null
+  warrantyYears: number | null
+  suggestedSoc: number | null
+  sourceName: string | null
+  sourceUrl: string | null
+  unverified: string[]
 }
 
 export interface BatterySpec {
@@ -46,6 +99,8 @@ export interface BatterySpec {
   operatingTemperature: { min: number; max: number }
 }
 
+export type BatteryStrategy = 'auto_optimization' | 'solar_only' | 'arbitrage_only'
+
 export interface BatteryConfig {
   enabled: boolean
   capacity: number
@@ -58,6 +113,27 @@ export interface BatteryConfig {
   dod: number
   specs?: BatterySpec
   quantity: number
+  // Arbitrage settings
+  arbitrageEnabled: boolean
+  arbitrageMinSoc: number // Min SOC reserved for emergencies - NEVER discharge below this
+  arbitrageStrategy: BatteryStrategy // New: clearer strategy selection
+  arbitrageDailyLimit: number // 0 = no limit, max kWh to buy from grid per day
+  // Configurable charge/discharge windows
+  chargeWindowStart: number // Hour to start charging from grid (e.g., 21.5 = 21:30)
+  chargeWindowEnd: number // Hour to stop charging from grid (e.g., 17.5 = 17:30 next day)
+  dischargeWindowStart: number // Hour to start discharging (ponta) (e.g., 17.5 = 17:30)
+  dischargeWindowEnd: number // Hour to stop discharging (e.g., 21.5 = 21:30)
+  targetSocAtPeakStart: number // Target SOC (%) at the start of discharge window (default 95)
+  // Investment for marginal analysis
+  costPerKwh: number // R$/kWh - cost of battery capacity for ROI calculation
+  socMode?: 'auto' | 'manual'
+  catalogId?: string | null
+  cRate?: number
+  warrantyYears?: number
+  warrantedCycles?: number
+  endOfLifeCapacity?: number
+  replacementMode?: 'cycles' | 'fixed'
+  allowChargeOutsideWindow?: boolean
 }
 
 export interface GeneratorConfig {
@@ -65,15 +141,52 @@ export interface GeneratorConfig {
   nominalPower: number
 }
 
+export type GDType = 'GD1' | 'GD2' | 'GD3'
+
 export interface TariffConfig {
   enabled: boolean
   energyRate: number
   te: number
   tusd: number
-  peakRate: number
-  offPeakRate: number
-  contractedDemand: number
-  peakHours: { start: number; end: number }
+  peakRate: number // R$/kWh na ponta (TE + TUSD + encargos)
+  offPeakRate: number // R$/kWh fora ponta
+  contractedDemand: number // kW de demanda contratada
+  demandRate: number // R$/kW - tarifa de demanda
+  peakHours: { start: number; end: number } // Now supports half-hour (e.g., 17.5 = 17:30)
+  // Consumo por posto tarifario
+  monthlyPeakConsumption: number // kWh/mes consumidos na ponta
+  monthlyOffPeakConsumption: number // kWh/mes consumidos fora ponta
+  // Fatura atual (teto de economia)
+  currentMonthlyBill: number // R$/mes - valor da ultima conta
+  minimumMonthlyBillCost?: number
+  calculateWithTaxes?: boolean
+  icmsPercent?: number
+  pisPercent?: number
+  cofinsPercent?: number
+  // Lei 14.300/2022
+  gdType: GDType
+  accessRequestDate?: string // ISO date string
+  compensationFactor: number // Calculated based on GD type and year
+  businessDaysMode?: 'calendar' | 'fixed'
+  businessDaysPerMonth?: number
+  referenceYear?: number
+  holidays?: string[]
+  includeMovableHolidays?: boolean
+  cipMonthly?: number
+  otherFixedMonthly?: number
+  fioBRate?: number
+  demandTolerancePercent?: number
+  demandOverrunMultiplier?: number
+  billReferenceMonth?: number | null
+}
+
+// Lei 14.300/2022 - Percentuais de desconto sobre TUSD
+export const GD_COMPENSATION_TABLE = {
+  GD1: { 2023: 0, 2024: 0, 2025: 0, 2026: 0, 2027: 0, 2028: 0, 2029: 0, 2030: 0, 2031: 0 },
+  GD2: { 2023: 4.1, 2024: 8.1, 2025: 12.2, 2026: 16.2, 2027: 20.3, 2028: 24.3, 2029: 27.0, 2030: 27.0, 2031: 27.0 },
+  GD3: { 2023: 4.1, 2024: 8.1, 2025: 12.2, 2026: 16.2, 2027: 20.3, 2028: 24.3, 2029: 27.0, 2030: 27.0, 2031: 27.0 },
+  // Special case: GD3 with remote self-consumption > 500kW or shared generation > 25% credit
+  GD3_SPECIAL: { 2023: 29.3, 2024: 29.3, 2025: 29.3, 2026: 29.3, 2027: 29.3, 2028: 29.3, 2029: 29.3, 2030: 29.3, 2031: 29.3 }
 }
 
 export type AnalysisMode = 'load-only' | 'pv-only' | 'pv-bess'
@@ -96,8 +209,14 @@ export interface HourlySimulationResult {
   load: number
   curtailed: number
   soc: number
+  socSolar: number // SOC de origem solar
+  socGrid: number // SOC de origem rede (arbitragem)
   batteryCharge: number
+  batteryChargeSolar: number // Carga de origem solar
+  batteryChargeGrid: number // Carga de origem rede
   batteryDischarge: number
+  batteryDischargeSolar: number // Descarga de origem solar
+  batteryDischargeGrid: number // Descarga de origem rede (arbitragem)
   generatorOutput: number
   deficit: number
   gridExport: number
@@ -106,15 +225,80 @@ export interface HourlySimulationResult {
 }
 
 export interface EconomicResults {
+  // Daily values (kWh/dia)
   dailyGeneration: number
-  monthlySavings: number
+  dailySolarDirectKwh: number // Energia solar autoconsumida diretamente
+  dailyBatterySolarKwh: number // Energia solar descarregada da bateria
+  dailyBatteryGridKwh: number // Energia da rede descarregada da bateria (arbitragem)
+  dailyArbitrageChargeKwh: number // Energia comprada da rede para arbitragem
+  dailyArbitrageDischargeKwh: number // Energia descarregada na ponta (arbitragem)
+  
+  // Hourly detailed savings (para calculo correto com tarifa horaria)
+  solarDirectPeakKwh: number // kWh solar direto na ponta
+  solarDirectOffPeakKwh: number // kWh solar direto fora ponta
+  batterySolarPeakKwh: number // kWh bateria solar descarregada na ponta
+  batterySolarOffPeakKwh: number // kWh bateria solar descarregada fora ponta
+  
+  // Monthly savings breakdown (R$/mes) - TUDO EM BASE MENSAL
+  solarDirectSavings: number // Calculado hora a hora com tarifa do horario
+  batterySolarSavings: number // Calculado hora a hora com tarifa do horario
+  peakShavingSavings: number // (reducao_demanda_kW) x (tarifa_demanda_R$_kW)
+  arbitrageBenefit: number // Descarga_Ponta × Tarifa_Ponta × 30
+  arbitrageCost: number // Compra_FP × Tarifa_FP × 30
+  arbitrageNetSavings: number // Eco_Arbitragem = Beneficio - Custo
+  
+  // Totals BEFORE cap
+  grossMonthlySavings: number // Soma bruta de todos componentes
+  
+  // Totals AFTER cap (economia real)
+  monthlySavings: number // min(grossMonthlySavings, fatura * 0.95)
   annualSavings: number
+  annualSolarSavings?: number
+  annualBatterySavings?: number
+  dailySavings: number
+  
+  // Cap info
+  currentMonthlyBill: number // Fatura informada pelo usuario
+  savingsCapApplied: boolean // true se a trava foi aplicada
+  savingsCapCut?: number
+  savingsCapPercent: number // % da fatura que a economia representa
+  
+  // Demand reduction (peak shaving)
+  originalPeakDemandKw: number // Demanda maxima original
+  reducedPeakDemandKw: number // Demanda maxima com bateria
+  demandReductionKw: number // Reducao de demanda
+  
+  // Investment metrics
   paybackYears: number
+  paybackDiscounted: number
   roi: number
   lcoe: number
+  irr: number
+  npv: number
+  
+  // Marginal analysis for optimal sizing
+  marginalSavingsPerBattery: number // R$/mes extra savings per additional battery
+  marginalPaybackYears: number // Years to payback one additional battery
+  isOptimallySized: boolean // true if adding more batteries would reduce ROI
+  peakDeficitKwh: number // kWh deficit during peak hours (after solar/battery)
+  peakCoveragePercent: number // % of peak demand covered by solar+battery
+  
+  // Legacy (keep for compatibility)
   gridEnergySaved: number
-  peakShavingSavings: number
 }
+
+export interface InvestmentConfig {
+  totalInvestment: number
+  annualMaintenanceCost: number
+  annualInterestRate: number
+  systemLifespan: number
+  tariffInflation: number
+  generalInflation?: number
+  batteryReplacementInterval?: number
+  inverterReplacementYear?: number
+  inverterReplacementCost?: number
+}
+
 
 export interface SizingResults {
   requiredEnergy: number
@@ -127,11 +311,39 @@ export interface SizingResults {
   warnings: string[]
 }
 
+export interface SimWarning { id: string; severity: 'info' | 'warning' | 'error'; tab: TabKey; field?: string; message: string }
+export interface DayInfo { date: string; month: number; weekday: Weekday; isHoliday: boolean; holidayName?: string; isBusinessDay: boolean; operates: boolean }
+export interface BillLine { key: 'energyPeak' | 'energyOffPeak' | 'demand' | 'overrun' | 'fioB' | 'taxes' | 'minimum' | 'cip' | 'otherFixed'; label: string; quantity?: number; unit?: string; rate?: number; value: number }
+export interface Bill { lines: BillLine[]; total: number }
+export interface DayResult { day: DayInfo; hourlyData: HourlySimulationResult[]; startSoc: number; endSoc: number; gridChargeShortfallKwh: number; iterations?: number; stable?: boolean }
+export interface MonthAgg {
+  month: number; days: number; businessDays: number; load: number; loadPeak: number; loadOffPeak: number
+  generationOriginal: number; generationUseful: number; curtailed: number; chargeSolar: number; chargeGrid: number; discharge: number
+  importPeak: number; importOffPeak: number; measuredDemandKw: number; measuredDemandNoSystemKw: number
+  billBefore: Bill; billAfter: Bill; savings: number
+}
+export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number }
+export interface YearResult extends SimulationResults { days: DayResult[]; months: MonthAgg[]; selectedDay: DayResult; warnings: SimWarning[]; cyclesPerDay: number; chargeInputKwh: number; gridChargeShortfallKwh: number; scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } }
+
 export interface SimulationResults {
+  days?: DayResult[]
+  months?: MonthAgg[]
+  warnings?: SimWarning[]
+  cyclesPerDay?: number
+  chargeInputKwh?: number
+  gridChargeShortfallKwh?: number
+  scenarios?: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult }
   hourlyData: HourlySimulationResult[]
   totalGenerated: number
   totalConsumed: number
+  clippingLoss: number
+  solarDirectConsumption: number
+  solarBatteryCharge: number
+  gridBatteryCharge: number
+  batteryLosses: number
+  storageVariationKwh: number
   selfConsumption: number
+
   selfConsumptionPercent: number
   curtailedEnergy: number
   curtailedPercent: number
