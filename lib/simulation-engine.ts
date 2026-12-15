@@ -13,6 +13,11 @@ import {
 
 export const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
 
+import { simulateYear as simulateAnnualYear } from './year-simulation'
+export { simulateDay, solveStableStart, simulateYear } from './year-simulation'
+export { buildYear } from './calendar'
+export { computeBill } from './bill'
+
 export function getFinalTariffRate(
   baseRate: number,
   taxes: { calculateWithTaxes?: boolean; icmsPercent?: number; pisPercent?: number; cofinsPercent?: number },
@@ -529,28 +534,24 @@ export function runGridZeroSimulation(inputs: SimulationInputs): SimulationResul
 }
 
 export function runMonthlySimulation(inputs: SimulationInputs, monthIndex: number): SimulationResults {
-  const days = DAYS_IN_MONTH[monthIndex] ?? 30
-  const consumption = inputs.consumption
-  const generation = inputs.generation
-  const monthlyConsumption = consumption.monthlyProfile[monthIndex] ?? consumption.dailyConsumption * days
-  const dailyConsumption = monthlyConsumption / days
-  const baseLoad = consumption.hourlyProfile.reduce((sum, value) => sum + value, 0)
-  const hourlyProfile = consumption.hourlyProfile.map((value) =>
-    baseLoad > 0 ? value * dailyConsumption / baseLoad : dailyConsumption / 24
-  )
-  const generationProfile = generation.monthlyHourlyProfiles?.[monthIndex] ?? generation.hourlyGeneration
-  const baseGeneration = generationProfile.reduce((sum, value) => sum + value, 0)
-  const monthlyGeneration = generation.monthlyGeneration[monthIndex] ?? baseGeneration * days
-  const targetDailyGeneration = monthlyGeneration / days
-  const hourlyGeneration = generationProfile.map((value) =>
-    baseGeneration > 0 ? value * targetDailyGeneration / baseGeneration : 0
-  )
-
-  return runGridZeroSimulation({
-    ...inputs,
-    consumption: { ...consumption, dailyConsumption, hourlyProfile },
-    generation: { ...generation, hourlyGeneration },
-  })
+  const year = simulateAnnualYear(inputs)
+  const month = year.months.find((entry) => entry.month === monthIndex)
+  const days = year.days.filter((entry) => entry.day.month === monthIndex)
+  if (!month || days.length === 0) return year
+  return {
+    ...year,
+    hourlyData: days[0].hourlyData,
+    totalConsumed: month.load,
+    totalGenerated: month.generationOriginal,
+    gridImport: month.importPeak + month.importOffPeak,
+    solarDirectConsumption: month.generationUseful,
+    curtailedEnergy: month.curtailed,
+    dischargedEnergy: month.discharge,
+    economic: { ...year.economic, monthlySavings: month.savings, annualSavings: month.savings * 12, dailySavings: month.savings / Math.max(1, month.days) },
+    days,
+    months: [month],
+    warnings: year.warnings,
+  }
 }
 
 export interface AnnualSavingsBreakdown {
@@ -560,27 +561,11 @@ export interface AnnualSavingsBreakdown {
 }
 
 export function calculateAnnualSavingsBreakdown(inputs: SimulationInputs): AnnualSavingsBreakdown {
-  return DAYS_IN_MONTH.reduce<AnnualSavingsBreakdown>((annual, days, monthIndex) => {
-    const economics = runMonthlySimulation(inputs, monthIndex).economic
-    const monthScale = days / (365 / 12)
-    const solar = economics.solarDirectSavings * monthScale
-    const batterySolar = economics.batterySolarSavings * monthScale
-    const arbitrage = economics.arbitrageNetSavings * monthScale
-    const peakShaving = economics.peakShavingSavings
-    const gross = solar + batterySolar + arbitrage + peakShaving
-    const monthlyCeiling = economics.currentMonthlyBill > 0
-      ? Math.max(0, economics.currentMonthlyBill - (inputs.tariff.minimumMonthlyBillCost ?? 0))
-      : Infinity
-    const capRatio = gross > monthlyCeiling && gross > 0 ? monthlyCeiling / gross : 1
-    const adjustedSolar = solar * capRatio
-    const adjustedBattery = (batterySolar + arbitrage + peakShaving) * capRatio
-
-    return {
-      total: annual.total + adjustedSolar + adjustedBattery,
-      solar: annual.solar + adjustedSolar,
-      battery: annual.battery + adjustedBattery,
-    }
-  }, { total: 0, solar: 0, battery: 0 })
+  const result = simulateAnnualYear(inputs)
+  const solar = result.scenarios.pvOnly.annualSavings
+  const withBattery = result.scenarios.pvBess.annualSavings
+  const total = inputs.analysisMode === 'load-only' ? 0 : inputs.analysisMode === 'pv-only' ? solar : withBattery
+  return { total, solar, battery: inputs.analysisMode === 'pv-bess' ? Math.max(0, withBattery - solar) : 0 }
 }
 
 export function calculateAnnualSavingsFromMonthlySimulations(inputs: SimulationInputs): number {

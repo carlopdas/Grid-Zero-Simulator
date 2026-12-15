@@ -1,6 +1,9 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { useRef } from "react"
+import { Download } from "lucide-react"
 import { HourlySimulationResult } from "@/lib/grid-zero-types"
 import { 
   ComposedChart, 
@@ -17,23 +20,38 @@ import {
   ReferenceLine
 } from "recharts"
 import { BarChart3 } from "lucide-react"
+import { ReferenceArea } from "recharts"
+import { ENERGY_SERIES } from "@/lib/chart-colors"
 
 interface EnergyChartProps {
   data: HourlySimulationResult[]
+  contractedDemand?: number
 }
 
-// Chart colors using CSS variables
 const COLORS = {
-  load: 'oklch(0.5 0.15 250)', // Blue for client load
-  solar: 'oklch(0.7 0.18 85)', // Yellow for solar generation
-  batteryDischarge: '#e74c3c', // Red for battery discharge (energy being delivered)
-  clipping: 'oklch(0.6 0.2 25)', // Orange for curtailed
-  soc: 'oklch(0.4 0.12 145)',
-  batteryChargeGrid: '#2ecc71', // Green for grid charging (buying energy)
-  batteryChargeSolar: 'oklch(0.6 0.15 145)', // Green for solar charging
+  load: ENERGY_SERIES.load.color,
+  solar: ENERGY_SERIES.solarUseful.color,
+  batteryDischarge: ENERGY_SERIES.discharge.color,
+  clipping: ENERGY_SERIES.curtailed.color,
+  soc: ENERGY_SERIES.soc.color,
+  batteryChargeGrid: ENERGY_SERIES.chargeGrid.color,
+  batteryChargeSolar: ENERGY_SERIES.chargeSolar.color,
+  gridImport: ENERGY_SERIES.gridImport.color,
 }
 
-export function EnergyChart({ data }: EnergyChartProps) {
+export function EnergyChart({ data, contractedDemand = 0 }: EnergyChartProps) {
+  const chartRef = useRef<HTMLDivElement>(null)
+  const exportPng = async () => {
+    if (!chartRef.current) return
+    const { toPng } = await import('html-to-image')
+    const surface = chartRef.current.closest('.glass-card') ?? chartRef.current
+    const backgroundColor = getComputedStyle(surface).backgroundColor
+    const image = await toPng(chartRef.current, { backgroundColor })
+    const link = document.createElement('a')
+    link.download = 'gridzero-perfil-energetico.png'
+    link.href = image
+    link.click()
+  }
   // Calculate grid charging for battery (energy bought from grid to charge battery)
   const chartData = data.map((d) => {
     // batteryChargeGrid is the energy from grid used to charge battery
@@ -50,12 +68,17 @@ export function EnergyChart({ data }: EnergyChartProps) {
       'Curtailed': d.curtailed,
       'Bateria Descarga': d.batteryDischarge,
       'Bateria Carga Solar': d.batteryChargeSolar || 0,
+      'Importação da Rede': d.gridImport,
+      SOC: d.soc,
       isPeakHour: d.isPeakHour,
     }
   })
   
   // Check if there's any grid charging in the data
   const hasGridCharging = chartData.some(d => d['Carga Bateria (Rede)'] > 0.1)
+  const peakRows = chartData.filter((row) => row.isPeakHour)
+  const peakStart = peakRows[0]?.hora
+  const peakEnd = peakRows[peakRows.length - 1]?.hora
 
   return (
     <Card className="glass-card section-blue animate-fade-in-up">
@@ -74,9 +97,10 @@ export function EnergyChart({ data }: EnergyChartProps) {
             </span>
           )}
         </CardDescription>
+        <Button variant="outline" size="sm" onClick={exportPng} className="mt-3 w-fit"><Download data-icon="inline-start" />Baixar PNG</Button>
       </CardHeader>
       <CardContent>
-        <div className="h-96 w-full">
+        <div ref={chartRef} className="h-[420px] w-full" role="img" aria-label="Perfil energético diário: carga, geração solar, bateria, importação da rede e estado de carga">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 30 }}>
               <defs>
@@ -98,6 +122,8 @@ export function EnergyChart({ data }: EnergyChartProps) {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border/30" />
+              {peakStart && peakEnd && <ReferenceArea x1={peakStart} x2={peakEnd} fill="var(--muted-foreground)" fillOpacity={0.08} label={{ value: 'Ponta', fill: 'var(--foreground)' }} />}
+              {contractedDemand > 0 && <ReferenceLine y={contractedDemand} stroke="var(--destructive)" strokeDasharray="5 5" label="Demanda contratada" />}
               <XAxis 
                 dataKey="hora" 
                 tick={{ fontSize: 11 }}
@@ -112,6 +138,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
                 unit=" kW"
                 className="fill-muted-foreground"
               />
+              <YAxis yAxisId="soc" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} className="fill-muted-foreground" />
               <Tooltip 
                 contentStyle={{
                   backgroundColor: 'var(--card)',
@@ -150,7 +177,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Stacked Area: Client Load (base) + Battery Charging from Grid */}
               <Area
-                type="stepAfter"
+                type="monotone"
                 dataKey="Carga Cliente"
                 stackId="consumption"
                 stroke={COLORS.load}
@@ -163,7 +190,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               {/* Battery Charging from Grid - stacked on top of client load */}
               {hasGridCharging && (
                 <Area
-                  type="stepAfter"
+                  type="monotone"
                   dataKey="Carga Bateria (Rede)"
                   stackId="consumption"
                   stroke={COLORS.batteryChargeGrid}
@@ -176,7 +203,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Solar Generation */}
               <Area
-                type="stepAfter"
+                type="monotone"
                 dataKey="Geração Solar"
                 stroke={COLORS.solar}
                 strokeWidth={2}
@@ -186,13 +213,13 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Original Generation (dashed line) */}
               <Line
-                type="stepAfter"
+                type="monotone"
                 dataKey="Geração Original"
                 stroke={COLORS.solar}
                 strokeWidth={1}
                 strokeDasharray="5 5"
                 dot={false}
-                opacity={0.5}
+                opacity={0.4}
               />
               
               {/* Curtailed Energy */}
@@ -205,7 +232,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
               
               {/* Solar energy stored in the battery */}
               <Area
-                type="stepAfter"
+                type="monotone"
                 dataKey="Bateria Carga Solar"
                 stroke={COLORS.batteryChargeSolar}
                 strokeWidth={2}
@@ -215,7 +242,7 @@ export function EnergyChart({ data }: EnergyChartProps) {
 
               {/* Battery Discharge - Red color (energy being delivered) */}
               <Area
-                type="stepAfter"
+                type="monotone"
                 dataKey="Bateria Descarga"
                 stroke={COLORS.batteryDischarge}
                 strokeWidth={2}
@@ -223,6 +250,8 @@ export function EnergyChart({ data }: EnergyChartProps) {
                 fill="url(#gradBatteryDischarge)"
               />
               
+              <Line type="monotone" dataKey="Importação da Rede" stroke={COLORS.gridImport} strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="SOC" yAxisId="soc" stroke={COLORS.soc} strokeWidth={2} strokeDasharray="5 5" dot={false} />
               {/* Zoom/Brush */}
               <Brush 
                 dataKey="hora" 

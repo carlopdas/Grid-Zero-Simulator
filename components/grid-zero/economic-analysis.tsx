@@ -1,10 +1,14 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { SimulationResults, TariffConfig } from "@/lib/grid-zero-types"
+import { Badge } from "@/components/ui/badge"
+import { AnalysisMode, SimulationResults, TariffConfig, MONTH_NAMES } from "@/lib/grid-zero-types"
+import { fmtBRL, fmtNum } from "@/lib/format"
 import { getFinalTariffRate } from "@/lib/simulation-engine"
 import { 
-  BarChart, 
+  BarChart,
+  ComposedChart,
+  Line,
   Bar, 
   XAxis, 
   YAxis, 
@@ -12,9 +16,7 @@ import {
   ResponsiveContainer, 
   Tooltip as RechartsTooltip, 
   Legend,
-  Cell,
-  PieChart,
-  Pie
+  Cell
 } from "recharts"
 import { TrendingUp, DollarSign, Calendar, AlertCircle, Info, Zap, Battery, Calculator, Sun, ArrowUpDown, ChevronDown, ChevronUp } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -29,9 +31,10 @@ import {
 interface EconomicAnalysisProps {
   results: SimulationResults
   tariff: TariffConfig
+  analysisMode: AnalysisMode
 }
 
-export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
+export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnalysisProps) {
   const [showDetails, setShowDetails] = useState(false)
   
   if (!tariff.enabled) {
@@ -65,90 +68,56 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
   const offPeakFinalRate = getFinalTariffRate(tariff.offPeakRate, tariff)
   const minimumMonthlyBillCost = tariff.minimumMonthlyBillCost ?? 0
   const monthlySavingsCeiling = Math.max(0, economic.currentMonthlyBill - minimumMonthlyBillCost)
+  const chosenScenario = results.scenarios?.[analysisMode === 'pv-bess' ? 'pvBess' : analysisMode === 'pv-only' ? 'pvOnly' : 'none']
+  const currentBill = (results.scenarios?.none.annualBillAfter ?? economic.currentMonthlyBill * 12) / 12
+  const newBill = (chosenScenario?.annualBillAfter ?? currentBill * 12) / 12
   
-  // Component breakdown data for pie chart
+  // Component breakdown data for waterfall chart
   const componentData = [
     { 
       name: 'Solar Direto', 
       value: economic.solarDirectSavings || 0, 
-      fill: '#22c55e',
+      fill: 'var(--chart-solar)',
       percent: economic.monthlySavings > 0 ? ((economic.solarDirectSavings || 0) / economic.monthlySavings * 100) : 0
     },
     { 
       name: 'Bateria Solar', 
       value: economic.batterySolarSavings || 0, 
-      fill: '#3b82f6',
+      fill: 'var(--chart-storage)',
       percent: economic.monthlySavings > 0 ? ((economic.batterySolarSavings || 0) / economic.monthlySavings * 100) : 0
     },
     { 
       name: 'Peak Shaving', 
       value: economic.peakShavingSavings || 0, 
-      fill: '#8b5cf6',
+      fill: 'var(--chart-grid-charge)',
       percent: economic.monthlySavings > 0 ? ((economic.peakShavingSavings || 0) / economic.monthlySavings * 100) : 0
     },
     { 
       name: 'Arbitragem', 
       value: economic.arbitrageNetSavings || 0, 
-      fill: '#f59e0b',
+      fill: 'var(--chart-discharge)',
       percent: economic.monthlySavings > 0 ? ((economic.arbitrageNetSavings || 0) / economic.monthlySavings * 100) : 0
     },
   ].filter(d => d.value > 0)
+  const waterfallData: { name: string; base: number; amount: number; fill: string }[] = [{ name: 'Atual', base: 0, amount: currentBill, fill: 'var(--chart-import)' }]
+  let runningBill = currentBill
+  componentData.forEach((part) => {
+    const amount = Math.min(Math.max(0, part.value), Math.max(0, runningBill))
+    runningBill -= amount
+    waterfallData.push({ name: part.name, base: runningBill, amount, fill: part.fill })
+  })
+  waterfallData.push({ name: 'Nova', base: 0, amount: newBill, fill: 'var(--primary)' })
 
-  const savingsData = [
-    { name: 'Diario', valor: economic.dailySavings || (economic.monthlySavings / (365 / 12)), fill: '#22c55e' },
-    { name: 'Semanal', valor: (economic.dailySavings || (economic.monthlySavings / (365 / 12))) * 7, fill: '#3b82f6' },
-    { name: 'Mensal', valor: economic.monthlySavings, fill: '#8b5cf6' },
-    { name: 'Anual', valor: economic.annualSavings, fill: '#f59e0b' },
-  ]
+  const savingsData = results.months?.map((month) => ({ name: MONTH_NAMES[month.month].slice(0, 3), valor: month.savings, geracao: month.generationOriginal, fill: 'var(--primary)' })) ?? []
 
   return (
     <div className="space-y-6">
-      {/* Main KPI Cards */}
+      <Badge variant="outline" className="w-fit">Modo: {analysisMode === 'pv-bess' ? 'FV + bateria' : analysisMode === 'pv-only' ? 'Somente FV' : 'Somente carga'}</Badge>
+      {/* Main customer bill summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card className="glass-card section-green animate-fade-in-up">
-          <CardContent className="p-6">
-            <div className="text-center">
-              <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30 mb-3">
-                <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
-              </div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Economia Diaria</p>
-              <p className="text-3xl font-bold text-foreground mt-1">
-                R$ {(economic.dailySavings || economic.monthlySavings / (365 / 12)).toFixed(2)}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">/dia</p>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="glass-card section-blue animate-fade-in-up-delay-1">
-          <CardContent className="p-6">
-            <div className="text-center">
-              <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-900/30 mb-3">
-                <Calendar className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-              </div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Economia Mensal</p>
-              <p className="text-3xl font-bold text-foreground mt-1">
-                R$ {economic.monthlySavings.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">/mes</p>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card className="glass-card section-amber animate-fade-in-up-delay-2">
-          <CardContent className="p-6">
-            <div className="text-center">
-              <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/30 mb-3">
-                <TrendingUp className="h-6 w-6 text-amber-600 dark:text-amber-400" />
-              </div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">Economia Anual</p>
-              <p className="text-3xl font-bold text-foreground mt-1">
-                R$ {economic.annualSavings.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">/ano</p>
-            </div>
-          </CardContent>
-        </Card>
+        <Card className="glass-card section-blue animate-fade-in-up"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Fatura atual</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(currentBill, true)}</p></CardContent></Card>
+        <Card className="glass-card section-purple animate-fade-in-up-delay-1"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Fatura nova</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(newBill, true)}</p></CardContent></Card>
+        <Card className="glass-card section-green animate-fade-in-up-delay-2"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Economia</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(economic.monthlySavings, true)}</p><p className="mt-1 text-sm text-muted-foreground">{fmtNum(currentBill > 0 ? economic.monthlySavings / currentBill * 100 : 0)}% · {fmtBRL(economic.dailySavings, true)}/dia · {fmtBRL(economic.annualSavings, true)}/ano</p></CardContent></Card>
       </div>
 
       {/* Cap Warning/Info */}
@@ -242,35 +211,16 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 lg:grid-cols-2">
-            {/* Pie Chart */}
-            <div className="h-64">
+            <div className="h-72" role="img" aria-label="Cascata da fatura atual até a fatura nova, detalhada por fonte de economia">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={componentData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={80}
-                    paddingAngle={2}
-                    dataKey="value"
-                    label={({ name, percent }) => `${name}: ${percent.toFixed(0)}%`}
-                    labelLine={false}
-                  >
-                    {componentData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip 
-                    contentStyle={{
-                      backgroundColor: 'var(--card)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '8px',
-                      color: 'var(--card-foreground)'
-                    }}
-                    formatter={(value: number) => [`R$ ${value.toFixed(2)}`, '']}
-                  />
-                </PieChart>
+                <BarChart data={waterfallData} margin={{ top: 16, right: 12, left: 12, bottom: 8 }}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-border/30" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} interval={0} angle={-18} textAnchor="end" height={56} />
+                  <YAxis tickFormatter={(value: number) => fmtBRL(value)} tick={{ fontSize: 10 }} />
+                  <RechartsTooltip formatter={(value: number) => [fmtBRL(value, true), 'Valor']} contentStyle={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--card-foreground)' }} />
+                  <Bar dataKey="base" stackId="waterfall" fill="transparent" stroke="transparent" />
+                  <Bar dataKey="amount" stackId="waterfall" name="R$" radius={[4, 4, 0, 0]}>{waterfallData.map((entry) => <Cell key={entry.name} fill={entry.fill} />)}</Bar>
+                </BarChart>
               </ResponsiveContainer>
             </div>
 
@@ -480,50 +430,15 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
 
       {/* Savings Chart */}
       <Card className="glass-card border-0 animate-fade-in-up">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-lg text-foreground">Projecao de Economia</CardTitle>
-          <CardDescription className="text-muted-foreground">
-            Estimativa de economia em diferentes periodos
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={savingsData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border/30" />
-                <XAxis 
-                  dataKey="name" 
-                  tick={{ fontSize: 12 }}
-                  tickLine={false}
-                  axisLine={false}
-                  className="fill-muted-foreground"
-                />
-                <YAxis 
-                  tick={{ fontSize: 11 }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(value) => `R$ ${value.toLocaleString()}`}
-                  className="fill-muted-foreground"
-                />
-                <RechartsTooltip 
-                  contentStyle={{
-                    backgroundColor: 'var(--card)',
-                    border: '1px solid var(--border)',
-                    borderRadius: '8px',
-                    color: 'var(--card-foreground)'
-                  }}
-                  formatter={(value: number) => [`R$ ${value.toFixed(2)}`, 'Economia']}
-                />
-                <Legend />
-                <Bar dataKey="valor" name="Economia (R$)" radius={[4, 4, 0, 0]}>
-                  {savingsData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
+        <CardHeader className="pb-4"><CardTitle className="text-lg text-foreground">Economia mês a mês</CardTitle><CardDescription className="text-muted-foreground">Economia faturária mensal e geração FV no mesmo calendário anual.</CardDescription></CardHeader>
+        <CardContent><div className="h-72 w-full" role="img" aria-label="Economia mensal em barras e geração fotovoltaica mensal em linha">
+          <ResponsiveContainer width="100%" height="100%"><ComposedChart data={savingsData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" className="stroke-border/30" /><XAxis dataKey="name" tick={{ fontSize: 11 }} /><YAxis yAxisId="savings" tickFormatter={(value) => fmtBRL(value)} tick={{ fontSize: 10 }} /><YAxis yAxisId="generation" orientation="right" tickFormatter={(value) => fmtNum(value)} unit=" kWh" tick={{ fontSize: 10 }} />
+            <RechartsTooltip contentStyle={{ backgroundColor: 'var(--card)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--card-foreground)' }} formatter={(value: number, name: string) => [name.includes('geração') ? `${fmtNum(value)} kWh` : fmtBRL(value, true), name]} /><Legend />
+            <Bar yAxisId="savings" dataKey="valor" name="Economia (R$)" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+            <Line yAxisId="generation" type="monotone" dataKey="geracao" name="Geração FV (kWh)" stroke="var(--chart-solar)" strokeWidth={2} dot={false} />
+          </ComposedChart></ResponsiveContainer>
+        </div></CardContent>
       </Card>
     </div>
   )

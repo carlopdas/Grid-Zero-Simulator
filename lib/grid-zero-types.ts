@@ -1,3 +1,15 @@
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
+export type TabKey = 'consumption' | 'battery' | 'pv' | 'tariff' | 'simulation' | 'results' | 'economic' | 'report'
+
+export interface LoadProfileDef { id: string; name: string; hourly: number[] }
+export interface WeeklyConsumption {
+  profiles: LoadProfileDef[]
+  dayAssignment: Record<Weekday, string | null>
+  monthlyMode: 'factor' | 'kwh'
+  monthlyFactor: number[]
+  monthlyKwh: number[]
+}
+
 export interface ConsumptionProfile {
   mode: 'daily' | 'hourly' | 'monthly' | 'monthly-detailed'
   type: 'comercial' | 'industrial' | 'residencial' | 'personalizado'
@@ -7,6 +19,7 @@ export interface ConsumptionProfile {
   annualConsumption: number
   hourlyProfile: number[]
   monthlyProfile: number[] // 12 values, one per month
+  weekly?: WeeklyConsumption
 }
 
 export interface IrradianceData {
@@ -29,6 +42,17 @@ export interface GenerationData {
   annualGeneration: number
   monthlyAverage: number
   monthlyGeneration: number[] // 12 values - one per month
+  inputMode?: 'calculated' | 'manual' | 'imported'
+  lossMode?: 'pr' | 'detailed'
+  losses?: { temperature: number; soiling: number; dcCabling: number; acCabling: number; inverter: number; mismatch: number; shading: number; availability: number }
+  manualMode?: 'monthly' | 'daily'
+  manualMonthlyKwh?: number[]
+  manualDailyKwh?: number[]
+  inverterAcPowerKw?: number
+  moduleDegradationFirstYear?: number
+  moduleDegradationAnnual?: number
+  latitude?: number
+  longitude?: number
 }
 
 export interface BatterySpec {
@@ -80,6 +104,13 @@ export interface BatteryConfig {
   targetSocAtPeakStart: number // Target SOC (%) at the start of discharge window (default 95)
   // Investment for marginal analysis
   costPerKwh: number // R$/kWh - cost of battery capacity for ROI calculation
+  socMode?: 'auto' | 'manual'
+  catalogId?: string | null
+  cRate?: number
+  warrantedCycles?: number
+  endOfLifeCapacity?: number
+  replacementMode?: 'cycles' | 'fixed'
+  allowChargeOutsideWindow?: boolean
 }
 
 export interface GeneratorConfig {
@@ -113,6 +144,17 @@ export interface TariffConfig {
   gdType: GDType
   accessRequestDate?: string // ISO date string
   compensationFactor: number // Calculated based on GD type and year
+  businessDaysMode?: 'calendar' | 'fixed'
+  businessDaysPerMonth?: number
+  referenceYear?: number
+  holidays?: string[]
+  includeMovableHolidays?: boolean
+  cipMonthly?: number
+  otherFixedMonthly?: number
+  fioBRate?: number
+  demandTolerancePercent?: number
+  demandOverrunMultiplier?: number
+  billReferenceMonth?: number | null
 }
 
 // Lei 14.300/2022 - Percentuais de desconto sobre TUSD
@@ -194,7 +236,8 @@ export interface EconomicResults {
   
   // Cap info
   currentMonthlyBill: number // Fatura informada pelo usuario
-  savingsCapApplied: boolean // true se o teto foi aplicado
+  savingsCapApplied: boolean // true se a trava foi aplicada
+  savingsCapCut?: number
   savingsCapPercent: number // % da fatura que a economia representa
   
   // Demand reduction (peak shaving)
@@ -245,7 +288,28 @@ export interface SizingResults {
   warnings: string[]
 }
 
+export interface SimWarning { id: string; severity: 'info' | 'warning' | 'error'; tab: TabKey; field?: string; message: string }
+export interface DayInfo { date: string; month: number; weekday: Weekday; isHoliday: boolean; holidayName?: string; isBusinessDay: boolean; operates: boolean }
+export interface BillLine { key: 'energyPeak' | 'energyOffPeak' | 'demand' | 'overrun' | 'fioB' | 'taxes' | 'minimum' | 'cip' | 'otherFixed'; label: string; quantity?: number; unit?: string; rate?: number; value: number }
+export interface Bill { lines: BillLine[]; total: number }
+export interface DayResult { day: DayInfo; hourlyData: HourlySimulationResult[]; startSoc: number; endSoc: number; gridChargeShortfallKwh: number; iterations?: number; stable?: boolean }
+export interface MonthAgg {
+  month: number; days: number; businessDays: number; load: number; loadPeak: number; loadOffPeak: number
+  generationOriginal: number; generationUseful: number; curtailed: number; chargeSolar: number; chargeGrid: number; discharge: number
+  importPeak: number; importOffPeak: number; measuredDemandKw: number; measuredDemandNoSystemKw: number
+  billBefore: Bill; billAfter: Bill; savings: number
+}
+export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number }
+export interface YearResult extends SimulationResults { days: DayResult[]; months: MonthAgg[]; selectedDay: DayResult; warnings: SimWarning[]; cyclesPerDay: number; chargeInputKwh: number; gridChargeShortfallKwh: number; scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } }
+
 export interface SimulationResults {
+  days?: DayResult[]
+  months?: MonthAgg[]
+  warnings?: SimWarning[]
+  cyclesPerDay?: number
+  chargeInputKwh?: number
+  gridChargeShortfallKwh?: number
+  scenarios?: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult }
   hourlyData: HourlySimulationResult[]
   totalGenerated: number
   totalConsumed: number

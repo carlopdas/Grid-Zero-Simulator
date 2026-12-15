@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Project, getAllProjects, saveProject, deleteProject, createNewProject } from "@/lib/project-storage"
+import { Project, getAllProjects, saveProject, deleteProject, createNewProject, withDefaults } from "@/lib/project-storage"
 import { 
   ConsumptionProfile, 
   GenerationData, 
@@ -170,8 +170,9 @@ export function ProjectManager({
           updatedAt: new Date().toISOString()
         }
         
-        onProjectLoad(project)
-        onProjectNameChange(project.name)
+        const migratedProject = withDefaults(project)
+        onProjectLoad(migratedProject)
+        onProjectNameChange(migratedProject.name)
         toast.success(`Projeto "${project.name}" importado com sucesso!`)
       } catch (error) {
         toast.error("Erro ao ler arquivo de projeto")

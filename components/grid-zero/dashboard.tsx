@@ -1,9 +1,11 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { motion } from "framer-motion"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { FadeIn } from "@/components/ui/motion-wrapper"
 import { ConsumptionInputs } from "./consumption-inputs"
@@ -19,8 +21,10 @@ import { ComparisonChart } from "./comparison-chart"
 import { MonthlyChart } from "./monthly-chart"
 import { InsightsPanel } from "./insights-panel"
 import { SimulationTab } from "./simulation-tab"
+import { DaySelector } from "./day-selector"
 import { EconomicAnalysis } from "./economic-analysis"
 import { InvestmentAnalysis } from "./investment-analysis"
+import { ScenarioComparison } from "./scenario-comparison"
 import { ReportGenerator } from "./report-generator"
 import { ThemeToggle } from "./theme-toggle"
 import { ProjectManager } from "./project-manager"
@@ -37,7 +41,7 @@ import {
   InvestmentConfig,
   DEFAULT_MONTHLY_IRRADIANCE
 } from "@/lib/grid-zero-types"
-import { calculateAnnualSavingsBreakdown, DAYS_IN_MONTH, runGridZeroSimulation, generateSyntheticProfile, generateSolarFromIrradiance } from "@/lib/simulation-engine"
+import { DAYS_IN_MONTH, generateSyntheticProfile, generateSolarFromIrradiance, simulateYear } from "@/lib/simulation-engine"
 import { 
   Zap, 
   Battery, 
@@ -47,7 +51,9 @@ import {
   BarChart3, 
   FileText, 
   RefreshCw,
-  BatteryCharging
+  BatteryCharging,
+  AlertTriangle,
+  ChevronDown
 } from "lucide-react"
 
 const defaultIrradiance: IrradianceData = {
@@ -229,9 +235,26 @@ export function GridZeroDashboard() {
   const [investment, setInvestment] = useState<InvestmentConfig>(defaultInvestment)
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('pv-bess')
   const [results, setResults] = useState<SimulationResults>(emptyResults)
+  const [selectedDate, setSelectedDate] = useState('')
+  const [activeTab, setActiveTab] = useState('consumption')
   const [isSimulating, setIsSimulating] = useState(false)
   const simulationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const simulationRequestRef = useRef(0)
+  const simulationInputs = useMemo(() => ({ consumption, generation, windowClipping, battery, generator, tariff, analysisMode }), [consumption, generation, windowClipping, battery, generator, tariff, analysisMode])
+  const selectedDay = useMemo(() => {
+    const days = results.days ?? []
+    const chosen = days.find((day) => day.day.date === selectedDate)
+    if (chosen) return chosen
+    const month = new Date().getMonth()
+    return days.find((day) => day.day.month === month && day.day.weekday === 3 && day.day.isBusinessDay)
+      ?? days.find((day) => day.day.month === month && day.day.isBusinessDay)
+      ?? days.find((day) => day.day.isBusinessDay)
+      ?? days[0]
+  }, [results.days, selectedDate])
+  const warningCount = (tab: string) => {
+    const count = results.warnings?.filter((warning) => warning.tab === tab).length ?? 0
+    return count > 0 ? <Badge variant="outline" className="size-5 justify-center border-amber-500 px-0 text-amber-700 dark:text-amber-300">{count}</Badge> : null
+  }
 
   const handleProjectLoad = (project: Project) => {
     setProjectId(project.id)
@@ -267,34 +290,15 @@ export function GridZeroDashboard() {
     setIsSimulating(true)
 
     simulationTimerRef.current = setTimeout(() => {
-      const simulationInputs = {
-        consumption,
-        generation,
-        windowClipping,
-        battery,
-        generator,
-        tariff,
-        analysisMode
-      }
-      const simulationResults = runGridZeroSimulation(simulationInputs)
-      const annualSavings = calculateAnnualSavingsBreakdown(simulationInputs)
-      const resultsWithMonthlyAnnual = {
-        ...simulationResults,
-        economic: {
-          ...simulationResults.economic,
-          annualSavings: annualSavings.total,
-          annualSolarSavings: annualSavings.solar,
-          annualBatterySavings: annualSavings.battery,
-        },
-      }
+      const simulationResults = simulateYear(simulationInputs)
 
       if (requestId === simulationRequestRef.current) {
-        setResults(resultsWithMonthlyAnnual)
+        setResults(simulationResults)
         setIsSimulating(false)
       }
       simulationTimerRef.current = null
     }, 200)
-  }, [consumption, generation, windowClipping, battery, generator, tariff, analysisMode])
+  }, [simulationInputs])
 
   useEffect(() => {
     runSimulation()
@@ -379,41 +383,41 @@ export function GridZeroDashboard() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-6">
-        <Tabs defaultValue="consumption" className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <FadeIn delay={0.1}>
             <ScrollArea className="w-full">
               <TabsList className="inline-flex w-max gap-1 p-1.5 bg-secondary rounded-xl">
               <TabsTrigger value="consumption" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Zap className="h-4 w-4" />
-                <span className="hidden sm:inline">Consumo</span>
+                <span className="hidden sm:inline">Consumo</span>{warningCount('consumption')}
               </TabsTrigger>
               <TabsTrigger value="battery" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Battery className="h-4 w-4" />
-                <span className="hidden sm:inline">Bateria</span>
+                <span className="hidden sm:inline">Bateria</span>{warningCount('battery')}
               </TabsTrigger>
               <TabsTrigger value="pv" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Sun className="h-4 w-4" />
-                <span className="hidden sm:inline">Fotovoltaico</span>
+                <span className="hidden sm:inline">Fotovoltaico</span>{warningCount('pv')}
               </TabsTrigger>
               <TabsTrigger value="tariff" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <DollarSign className="h-4 w-4" />
-                <span className="hidden sm:inline">Tarifas</span>
+                <span className="hidden sm:inline">Tarifas</span>{warningCount('tariff')}
               </TabsTrigger>
               <TabsTrigger value="simulation" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <PlayCircle className="h-4 w-4" />
-                <span className="hidden sm:inline">Simulacao</span>
+                <span className="hidden sm:inline">Simulacao</span>{warningCount('simulation')}
               </TabsTrigger>
               <TabsTrigger value="results" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <BarChart3 className="h-4 w-4" />
-                <span className="hidden sm:inline">Resultados</span>
+                <span className="hidden sm:inline">Resultados</span>{warningCount('results')}
               </TabsTrigger>
               <TabsTrigger value="economic" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <DollarSign className="h-4 w-4" />
-                <span className="hidden sm:inline">Economico</span>
+                <span className="hidden sm:inline">Economico</span>{warningCount('economic')}
               </TabsTrigger>
               <TabsTrigger value="report" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <FileText className="h-4 w-4" />
-                <span className="hidden sm:inline">Relatorio</span>
+                <span className="hidden sm:inline">Relatorio</span>{warningCount('report')}
               </TabsTrigger>
             </TabsList>
               <ScrollBar orientation="horizontal" />
@@ -433,8 +437,9 @@ export function GridZeroDashboard() {
               onChange={setAnalysisMode} 
             />
             <ConsumptionInputs 
-                consumption={consumption} 
-                onChange={handleConsumptionChange} 
+                consumption={consumption}
+                onChange={handleConsumptionChange}
+                results={results}
               />
             </motion.div>
           </TabsContent>
@@ -447,9 +452,12 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
-              <BatteryInputs 
-                battery={battery} 
-                onChange={setBattery} 
+              <BatteryInputs
+                battery={battery}
+                onChange={setBattery}
+                initialSocCalculated={results.days?.[0]?.startSoc}
+                socIterations={results.days?.[0]?.iterations}
+                annualDischargeKwh={results.dischargedEnergy}
               />
               <GeneratorInputs 
                 generator={generator} 
@@ -485,6 +493,7 @@ export function GridZeroDashboard() {
                 tariff={tariff}
                 onChange={setTariff}
                 gridExport={results.gridExport}
+                months={results.months}
               />
             </motion.div>
           </TabsContent>
@@ -497,9 +506,17 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
-              <SimulationTab 
-                data={results.hourlyData} 
-                isRunning={isSimulating} 
+              <SimulationTab
+                data={selectedDay?.hourlyData ?? results.hourlyData}
+                days={results.days}
+                selectedDate={selectedDay?.day.date ?? selectedDate}
+                onSelectDate={setSelectedDate}
+                isRunning={isSimulating}
+                tariff={tariff}
+                months={results.months}
+                inputs={simulationInputs}
+                projectName={projectName}
+                gridChargeShortfallKwh={selectedDay?.gridChargeShortfallKwh ?? 0}
               />
             </motion.div>
           </TabsContent>
@@ -512,16 +529,26 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              {(results.warnings?.length ?? 0) > 0 && <Collapsible defaultOpen={false}>
+                <div className="glass-card rounded-xl border border-amber-500/40 p-4">
+                  <CollapsibleTrigger asChild><Button variant="ghost" className="flex w-full items-center justify-between"><span className="flex items-center gap-2"><AlertTriangle className="size-4 text-amber-600" />Avisos ({results.warnings?.length ?? 0})</span><ChevronDown className="size-4" /></Button></CollapsibleTrigger>
+                  <CollapsibleContent className="mt-3 flex flex-col gap-3">
+                    {results.warnings?.map((warning) => <div key={warning.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary/60 p-3"><p className="flex items-start gap-2 text-sm"><AlertTriangle className={warning.severity === 'error' ? 'mt-0.5 size-4 text-destructive' : 'mt-0.5 size-4 text-amber-600'} />{warning.message}</p><Button size="sm" variant="outline" onClick={() => { setActiveTab(warning.tab); if (warning.field) window.setTimeout(() => document.getElementById(warning.field!)?.focus(), 50) }}>Ir para o campo</Button></div>)}
+                  </CollapsibleContent>
+                </div>
+              </Collapsible>}
+              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} />
               <KPICards 
                 results={results} 
                 batteryEnabled={battery.enabled}
                 generatorEnabled={generator.enabled}
               />
+              {results.days && selectedDay && <DaySelector days={results.days} selectedDate={selectedDay.day.date} onSelectDate={setSelectedDate} />}
               <div className="grid gap-6 lg:grid-cols-2">
-                <EnergyChart data={results.hourlyData} />
-                {battery.enabled && (
+                <EnergyChart data={selectedDay?.hourlyData ?? results.hourlyData} contractedDemand={tariff.contractedDemand} />
+                {battery.enabled && analysisMode === 'pv-bess' && (
                   <BatteryChart 
-                    data={results.hourlyData} 
+                    data={selectedDay?.hourlyData ?? results.hourlyData} 
                     minSoc={Math.max(battery.minSoc, 100 - battery.dod, battery.arbitrageMinSoc)} 
                   />
                 )}
@@ -535,7 +562,7 @@ export function GridZeroDashboard() {
               />
               <InsightsPanel 
                 results={results} 
-                batteryEnabled={battery.enabled} 
+                batteryEnabled={battery.enabled && analysisMode === 'pv-bess'}
               />
             </motion.div>
           </TabsContent>
@@ -549,13 +576,19 @@ export function GridZeroDashboard() {
               transition={{ duration: 0.3 }}
             >
               <EconomicAnalysis 
-                results={results} 
-                tariff={tariff} 
+                results={results}
+                tariff={tariff}
+                analysisMode={analysisMode}
               />
+              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} />
               <InvestmentAnalysis
-  economic={results.economic}
-  battery={battery}
-  investment={investment}
+                economic={results.economic}
+                battery={battery}
+                investment={investment}
+                generation={generation}
+                analysisMode={analysisMode}
+                moduleSavings={results.scenarios?.pvOnly.annualSavings}
+                batterySavings={Math.max(0, (results.scenarios?.pvBess.annualSavings ?? 0) - (results.scenarios?.pvOnly.annualSavings ?? 0))}
                 onInvestmentChange={setInvestment}
               />
             </motion.div>
@@ -576,6 +609,7 @@ export function GridZeroDashboard() {
                 battery={battery}
                 tariff={tariff}
                 analysisMode={analysisMode}
+                projectName={projectName}
               />
             </motion.div>
           </TabsContent>

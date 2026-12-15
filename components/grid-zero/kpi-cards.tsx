@@ -75,20 +75,22 @@ function KPICard({ title, value, subtitle, icon, trend, colorClass = 'text-green
 }
 
 export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICardsProps) {
+  const daysInYear = results.days?.length ?? 365
+  const daily = (annual: number) => Number.isFinite(annual) ? annual / daysInYear : 0
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       <KPICard
-        title="Energia Gerada"
-        value={`${results.totalGenerated.toFixed(1)} kWh`}
-        subtitle="Total diário"
+        title="Geração diária média do ano"
+        value={`${daily(results.totalGenerated).toFixed(1)} kWh`}
+        subtitle="Total anual ÷ dias do ano"
         icon={<Sun className="h-5 w-5" />}
         colorClass="text-solar"
         bgClass="bg-solar/10"
       />
       <KPICard
-        title="Energia Consumida"
-        value={`${results.totalConsumed.toFixed(1)} kWh`}
-        subtitle="Demanda total"
+        title="Consumo diário médio do ano"
+        value={`${daily(results.totalConsumed).toFixed(1)} kWh`}
+        subtitle="Total anual ÷ dias do ano"
         icon={<Zap className="h-5 w-5" />}
         colorClass="text-load"
         bgClass="bg-load/10"
@@ -96,7 +98,7 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
       <KPICard
         title="Autoconsumo"
         value={`${results.selfConsumptionPercent.toFixed(1)}%`}
-        subtitle={`${results.selfConsumption.toFixed(1)} kWh aproveitados`}
+        subtitle={`${daily(results.selfConsumption).toFixed(1)} kWh/dia aproveitados`}
         icon={<TrendingUp className="h-5 w-5" />}
         trend={results.selfConsumptionPercent > 70 ? 'up' : 'down'}
         colorClass="text-battery"
@@ -104,7 +106,7 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
       />
       <KPICard
         title="Energia Curtailed"
-        value={`${results.curtailedEnergy.toFixed(1)} kWh`}
+        value={`${daily(results.curtailedEnergy).toFixed(1)} kWh`}
         subtitle={`${results.curtailedPercent.toFixed(1)}% da geração`}
         icon={<AlertTriangle className="h-5 w-5" />}
         trend={results.curtailedPercent > 20 ? 'down' : 'neutral'}
@@ -124,16 +126,16 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
         <>
           <KPICard
             title="Energia Armazenada"
-            value={`${results.storedEnergy.toFixed(1)} kWh`}
-            subtitle="Carregada na bateria"
+            value={`${daily(results.storedEnergy).toFixed(1)} kWh`}
+            subtitle="Média diária do ano"
             icon={<BatteryCharging className="h-5 w-5" />}
             colorClass="text-battery"
             bgClass="bg-battery/10"
           />
           <KPICard
             title="Energia Descarregada"
-            value={`${results.dischargedEnergy.toFixed(1)} kWh`}
-            subtitle="Utilizada da bateria"
+            value={`${daily(results.dischargedEnergy).toFixed(1)} kWh`}
+            subtitle="Média diária do ano"
             icon={<Battery className="h-5 w-5" />}
             colorClass="text-battery"
             bgClass="bg-battery/10"
@@ -143,8 +145,8 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
       {results.gridImport > 0 && (
         <KPICard
           title="Importação Rede"
-          value={`${results.gridImport.toFixed(1)} kWh`}
-          subtitle="Energia da concessionária"
+          value={`${daily(results.gridImport).toFixed(1)} kWh`}
+          subtitle="Média diária do ano"
           icon={<PlugZap className="h-5 w-5" />}
           colorClass="text-muted-foreground"
           bgClass="bg-muted"
@@ -153,8 +155,8 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
       {generatorEnabled && results.generatorEnergy > 0 && (
         <KPICard
           title="Energia Gerador"
-          value={`${results.generatorEnergy.toFixed(1)} kWh`}
-          subtitle="Backup utilizado"
+          value={`${daily(results.generatorEnergy).toFixed(1)} kWh`}
+          subtitle="Média diária do ano"
           icon={<Fuel className="h-5 w-5" />}
           colorClass="text-generator"
           bgClass="bg-generator/10"

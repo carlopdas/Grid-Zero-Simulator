@@ -41,6 +41,8 @@
   --chart-import: #64748b;
   --chart-export: #a855f7;
   --chart-soc: #16a34a;
+  --chart-grid-charge: #14b8a6;
+  --chart-discharge: #15803d;
   
   --chart-1: var(--chart-load);
   --chart-2: var(--chart-solar);
@@ -106,6 +108,8 @@
   --chart-import: #64748b;
   --chart-export: #a855f7;
   --chart-soc: #16a34a;
+  --chart-grid-charge: #14b8a6;
+  --chart-discharge: #15803d;
   
   --chart-1: var(--chart-load);
   --chart-2: var(--chart-solar);
@@ -400,4 +404,11 @@
     opacity: 0.7;
     transform: scale(0.98);
   }
+}
+
+@media print {
+  html, body { background: #fff !important; color: #111827 !important; }
+  .glass-header, [role="tablist"], .print\\:hidden { display: none !important; }
+  .glass-card { background: #fff !important; color: #111827 !important; box-shadow: none !important; break-inside: avoid; }
+  #report-content { width: 100%; color: #111827 !important; }
 }

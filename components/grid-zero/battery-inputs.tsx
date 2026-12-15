@@ -9,14 +9,24 @@ import { Badge } from "@/components/ui/badge"
 import { BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
 import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp } from "lucide-react"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Link2, RotateCcw } from "lucide-react"
 import { useRef, useState } from "react"
 
 interface BatteryInputsProps {
   battery: BatteryConfig
   onChange: (battery: BatteryConfig) => void
+  initialSocCalculated?: number
+  socIterations?: number
+  annualDischargeKwh?: number
 }
 
-export function BatteryInputs({ battery, onChange }: BatteryInputsProps) {
+export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, annualDischargeKwh = 0 }: BatteryInputsProps) {
+  const minimumEffectiveSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const totalCapacity = battery.capacity * (battery.quantity ?? 1)
+  const usefulEnergy = totalCapacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)
+  const deliveredEnergy = usefulEnergy * Math.sqrt(Math.max(0, battery.efficiency / 100))
+  const initialSocBelowMinimum = battery.initialSoc < minimumEffectiveSoc
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState<string | null>(null)
@@ -232,7 +242,7 @@ export function BatteryInputs({ battery, onChange }: BatteryInputsProps) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dod">DOD - Profundidade de Descarga (%)</Label>
+              <Label htmlFor="dod" className="flex items-center gap-2">DOD - Profundidade de Descarga (%) <Link2 className="size-4 text-muted-foreground" aria-hidden="true" /></Label>
               <Input
                 id="dod"
                 type="number"
@@ -240,26 +250,27 @@ export function BatteryInputs({ battery, onChange }: BatteryInputsProps) {
                 max={100}
                 step={1}
                 value={battery.dod || ''}
-                onChange={(e) => onChange({ ...battery, dod: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => { const value = Number(e.target.value); onChange({ ...battery, dod: value, minSoc: 100 - value }) }}
                 placeholder="80"
               />
             </div>
           </div>
           
           {/* SOC Limits */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 p-4">
+            <Label className="font-medium">SOC inicial</Label>
+            <ToggleGroup type="single" value={battery.socMode ?? 'auto'} onValueChange={(value) => value && onChange({ ...battery, socMode: value as 'auto' | 'manual' })} aria-label="Modo do SOC inicial">
+              <ToggleGroupItem value="auto" aria-pressed={(battery.socMode ?? 'auto') === 'auto'}>Automático (ciclo estável)</ToggleGroupItem>
+              <ToggleGroupItem value="manual" aria-pressed={battery.socMode === 'manual'}>Manual</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="initialSoc">SOC Inicial (%)</Label>
-              <Input
-                id="initialSoc"
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                value={battery.initialSoc || ''}
-                onChange={(e) => onChange({ ...battery, initialSoc: parseFloat(e.target.value) || 0 })}
-                placeholder="50"
-              />
+              {battery.socMode === 'manual' ? <>
+                <Label htmlFor="initialSoc">SOC Inicial manual (%)</Label>
+                <Input id="initialSoc" type="number" min={minimumEffectiveSoc} max={battery.maxSoc} step={1} value={battery.initialSoc ?? ''} aria-invalid={initialSocBelowMinimum || battery.initialSoc > battery.maxSoc} className={initialSocBelowMinimum ? 'border-amber-500' : ''} onChange={(e) => onChange({ ...battery, initialSoc: Number(e.target.value) })} />
+                {initialSocBelowMinimum && <p className="text-xs text-amber-700 dark:text-amber-300">SOC inicial {battery.initialSoc}% abaixo do mínimo efetivo {minimumEffectiveSoc}%: usando {minimumEffectiveSoc}%.</p>}
+              </> : <div className="rounded-lg bg-secondary p-3"><p className="text-sm font-medium">SOC inicial calculado: {Number.isFinite(initialSocCalculated) ? `${initialSocCalculated?.toFixed(1)}%` : 'calculando…'}</p><p className="text-xs text-muted-foreground">{socIterations} iterações até ciclo estável</p></div>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="minSoc">SOC Mínimo (%)</Label>
@@ -270,7 +281,7 @@ export function BatteryInputs({ battery, onChange }: BatteryInputsProps) {
                 max={100}
                 step={1}
                 value={battery.minSoc || ''}
-                onChange={(e) => onChange({ ...battery, minSoc: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => { const value = Number(e.target.value); onChange({ ...battery, minSoc: value, dod: 100 - value }) }}
                 placeholder="20"
               />
             </div>
@@ -299,6 +310,23 @@ export function BatteryInputs({ battery, onChange }: BatteryInputsProps) {
               {battery.quantity || 1} x {battery.capacity || 0} kWh = {((battery.capacity || 0) * (battery.quantity || 1)).toFixed(1)} kWh total
             </p>
           </div>
+
+          <div className="grid gap-3 rounded-xl border border-border bg-secondary/30 p-4 sm:grid-cols-3">
+            <div><p className="text-xs text-muted-foreground">Energia útil</p><p className="font-semibold">{Number.isFinite(usefulEnergy) ? `${usefulEnergy.toFixed(1)} kWh` : '—'}</p></div>
+            <div><p className="text-xs text-muted-foreground">Energia entregue</p><p className="font-semibold">{Number.isFinite(deliveredEnergy) ? `${deliveredEnergy.toFixed(1)} kWh` : '—'}</p></div>
+            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">{totalCapacity.toFixed(1)} kWh · {(battery.chargePower * (battery.quantity ?? 1)).toFixed(1)} kW</p></div>
+          </div>
+
+          <section className="space-y-4 rounded-xl border border-border p-4" aria-labelledby="battery-life-title">
+            <p id="battery-life-title" className="text-sm font-medium text-muted-foreground">Vida útil e custo</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-2"><Label htmlFor="warrantedCycles">Ciclos garantidos</Label><Input id="warrantedCycles" type="number" min={1} value={battery.warrantedCycles ?? 6000} onChange={(event) => onChange({ ...battery, warrantedCycles: Number(event.target.value) })} /></div>
+              <div className="space-y-2"><Label htmlFor="endOfLifeCapacity">Capacidade no fim da vida (%)</Label><Input id="endOfLifeCapacity" type="number" min={1} max={100} value={battery.endOfLifeCapacity ?? 70} onChange={(event) => onChange({ ...battery, endOfLifeCapacity: Number(event.target.value) })} /></div>
+              <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: Number(event.target.value) })} /></div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><Label>Modo de troca</Label><ToggleGroup type="single" value={battery.replacementMode ?? 'cycles'} onValueChange={(value) => value && onChange({ ...battery, replacementMode: value as 'cycles' | 'fixed' })} aria-label="Modo de troca da bateria"><ToggleGroupItem value="cycles" aria-pressed={(battery.replacementMode ?? 'cycles') === 'cycles'}>Por ciclos</ToggleGroupItem><ToggleGroupItem value="fixed" aria-pressed={battery.replacementMode === 'fixed'}>Intervalo fixo</ToggleGroupItem></ToggleGroup></div>
+            <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {usefulEnergy > 0 ? (annualDischargeKwh / usefulEnergy).toFixed(1) : '—'} · perda: {usefulEnergy > 0 ? (((100 - (battery.endOfLifeCapacity ?? 70)) / (battery.warrantedCycles ?? 6000)) * (annualDischargeKwh / usefulEnergy)).toFixed(2) : '—'}%/ano · troca: {battery.replacementMode === 'fixed' ? 'intervalo configurável' : usefulEnergy > 0 && annualDischargeKwh > 0 ? `${Math.ceil((battery.warrantedCycles ?? 6000) / (annualDischargeKwh / usefulEnergy))}º ano` : '—'}</div>
+          </section>
 
           {/* Arbitrage Section */}
           <div className="space-y-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-900/20 p-4">

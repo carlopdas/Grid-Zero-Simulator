@@ -20,6 +20,7 @@ interface ReportGeneratorProps {
   battery: BatteryConfig
   tariff: TariffConfig
   analysisMode: AnalysisMode
+  projectName?: string
 }
 
 export function ReportGenerator({ 
@@ -28,7 +29,8 @@ export function ReportGenerator({
   generation, 
   battery, 
   tariff,
-  analysisMode 
+  analysisMode,
+  projectName = '',
 }: ReportGeneratorProps) {
   const handlePrint = () => {
     window.print()
@@ -37,6 +39,7 @@ export function ReportGenerator({
   const handleExport = () => {
     const reportData = {
       dataEmissao: new Date().toLocaleDateString('pt-BR'),
+      nomeDoProjeto: projectName,
       modoAnalise: analysisMode,
       consumo: {
         perfil: consumption.type,
@@ -105,9 +108,9 @@ export function ReportGenerator({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex gap-3">
-          <Button onClick={handlePrint} variant="outline" className="rounded-xl">
+          <Button onClick={handlePrint} variant="outline" className="rounded-xl print:hidden">
             <Printer className="mr-2 h-4 w-4" />
-            Imprimir
+            Imprimir / Exportar relatório final em PDF
           </Button>
           <Button onClick={handleExport} className="btn-gradient rounded-xl">
             <Download className="mr-2 h-4 w-4" />
@@ -123,7 +126,8 @@ export function ReportGenerator({
           <CardHeader className="pb-4">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-2xl text-foreground">BESS Sizing Platform</CardTitle>
+                <CardTitle className="text-2xl text-foreground">Grid-Zero</CardTitle>
+                {projectName && <p className="text-sm text-muted-foreground">Projeto: {projectName}</p>}
                 <CardDescription className="text-base text-muted-foreground">
                   Relatório de Dimensionamento e Análise
                 </CardDescription>
@@ -169,21 +173,21 @@ export function ReportGenerator({
         {/* Results Summary */}
         <Card className="glass-card border-0 mt-4 print:border print:shadow-none">
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg text-foreground">Resultados da Simulação</CardTitle>
+            <CardTitle className="text-lg text-foreground">Resultados da Simulação · {analysisModeLabels[analysisMode]}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  <p className="text-sm text-muted-foreground">Energia Gerada</p>
+                  <p className="text-sm text-muted-foreground">Geração anual</p>
                 </div>
                 <p className="gradient-value mt-1 text-2xl font-bold">{results.totalGenerated.toFixed(1)} kWh/dia</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-blue-400" />
-                  <p className="text-sm text-muted-foreground">Energia Consumida</p>
+                  <p className="text-sm text-muted-foreground">Consumo anual</p>
                 </div>
                 <p className="gradient-value mt-1 text-2xl font-bold">{results.totalConsumed.toFixed(1)} kWh/dia</p>
               </div>
@@ -318,6 +322,11 @@ export function ReportGenerator({
             </CardContent>
           </Card>
         )}
+
+        <section className="mt-4 grid gap-4 md:grid-cols-2 print:break-before-page" aria-label="Resumo de melhorias e otimizações">
+          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><p>Redução estimada da fatura: R$ {Number.isFinite(results.economic.monthlySavings) ? results.economic.monthlySavings.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}/mês.</p><p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${results.selfConsumptionPercent.toFixed(1)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh` : '—'}.</p></CardContent></Card>
+          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que pode ser otimizado</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><ul className="list-disc pl-5">{(results.warnings ?? []).length ? results.warnings?.map((warning) => <li key={warning.id}>{warning.message}</li>) : <li>Não foram identificados avisos com os dados atuais.</li>}</ul></CardContent></Card>
+        </section>
 
         {/* Footer */}
         <div className="mt-8 border-t border-border pt-4 text-center text-sm text-muted-foreground print:mt-12">

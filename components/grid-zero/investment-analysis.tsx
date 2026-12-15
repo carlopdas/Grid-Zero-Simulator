@@ -3,7 +3,8 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { BatteryConfig, EconomicResults, InvestmentConfig } from "@/lib/grid-zero-types"
+import { BatteryConfig, EconomicResults, InvestmentConfig, GenerationData, AnalysisMode } from "@/lib/grid-zero-types"
+import { buildCashFlow } from "@/lib/finance"
 import { 
   LineChart, 
   Line, 
@@ -26,53 +27,10 @@ interface InvestmentAnalysisProps {
   battery: BatteryConfig
   investment: InvestmentConfig
   onInvestmentChange: (investment: InvestmentConfig) => void
-}
-
-function calculateNetPresentValueAtRate(cashFlows: number[], rate: number): number {
-  return cashFlows.reduce((npv, flow, year) => npv + flow / Math.pow(1 + rate, year), 0)
-}
-
-function calculateIRR(cashFlows: number[], guess = 0.1, maxIterations = 100, tolerance = 0.0001): number | null {
-  const hasPositiveFlow = cashFlows.some((flow) => flow > 0)
-  const hasNegativeFlow = cashFlows.some((flow) => flow < 0)
-  if (!hasPositiveFlow || !hasNegativeFlow) return null
-
-  let rate = guess
-
-  for (let iteration = 0; iteration < maxIterations; iteration++) {
-    const npv = calculateNetPresentValueAtRate(cashFlows, rate)
-    if (Math.abs(npv) < tolerance) return rate * 100
-
-    const derivative = cashFlows.reduce((sum, flow, year) =>
-      year === 0 ? sum : sum - year * flow / Math.pow(1 + rate, year + 1), 0)
-    if (!Number.isFinite(derivative) || Math.abs(derivative) < Number.EPSILON) break
-
-    const nextRate = rate - npv / derivative
-    if (!Number.isFinite(nextRate) || nextRate <= -0.99 || nextRate >= 1) break
-    rate = nextRate
-  }
-
-  let low = -0.99
-  let high = 1
-  let lowNpv = calculateNetPresentValueAtRate(cashFlows, low)
-  const highNpv = calculateNetPresentValueAtRate(cashFlows, high)
-  if (!Number.isFinite(lowNpv) || !Number.isFinite(highNpv) || lowNpv * highNpv > 0) return null
-  if (Math.abs(lowNpv) < tolerance) return low * 100
-  if (Math.abs(highNpv) < tolerance) return high * 100
-
-  for (let iteration = 0; iteration < 200; iteration++) {
-    const middle = (low + high) / 2
-    const middleNpv = calculateNetPresentValueAtRate(cashFlows, middle)
-    if (Math.abs(middleNpv) < tolerance) return middle * 100
-    if (lowNpv * middleNpv <= 0) {
-      high = middle
-    } else {
-      low = middle
-      lowNpv = middleNpv
-    }
-  }
-
-  return ((low + high) / 2) * 100
+  generation: GenerationData
+  analysisMode: AnalysisMode
+  moduleSavings?: number
+  batterySavings?: number
 }
 
 function findPaybackYear(cumulativeFlows: number[]): number | null {
@@ -89,15 +47,11 @@ function findPaybackYear(cumulativeFlows: number[]): number | null {
   return null
 }
 
-function calculateNPV(cashFlows: number[], discountRate: number): number {
-  return cashFlows.reduce((npv, flow, year) => npv + flow / Math.pow(1 + discountRate / 100, year), 0)
-}
-
 function formatCurrency(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 }
 
-export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange }: InvestmentAnalysisProps) {
+export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange, generation, analysisMode, moduleSavings: moduleSavingsInput, batterySavings: batterySavingsInput }: InvestmentAnalysisProps) {
   const annualSavings = economic.annualSavings ?? 0
   const totalInvestment = investment.totalInvestment ?? 0
   const maintenanceCost = investment.annualMaintenanceCost ?? 0
@@ -109,8 +63,12 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
   const inverterReplacementYear = investment.inverterReplacementYear ?? 12
   const inverterReplacementCost = investment.inverterReplacementCost ?? totalInvestment * 0.1
   const batteryReplacementCost = battery.capacity * battery.costPerKwh * battery.quantity
-  const batteryAnnualSavings = economic.annualBatterySavings ?? (economic.batterySolarSavings + economic.arbitrageNetSavings + economic.peakShavingSavings) * 12
-  const moduleAnnualSavings = economic.annualSolarSavings ?? annualSavings - batteryAnnualSavings
+  const bessActive = analysisMode === 'pv-bess' && battery.enabled
+  const batteryAnnualSavings = bessActive ? Math.max(0, batterySavingsInput ?? economic.annualBatterySavings ?? (economic.batterySolarSavings + economic.arbitrageNetSavings + economic.peakShavingSavings) * 12) : 0
+  const moduleAnnualSavings = analysisMode === 'load-only' ? 0 : moduleSavingsInput ?? economic.annualSolarSavings ?? annualSavings - batteryAnnualSavings
+  const batteryCostForScenario = bessActive ? battery.capacity * (battery.quantity ?? 1) * (battery.costPerKwh ?? 1500) : 0
+  const investmentForScenario = analysisMode === 'pv-only' ? Math.max(0, totalInvestment - batteryCostForScenario) : totalInvestment
+  const finance = buildCashFlow({ moduleSavings: moduleAnnualSavings, batterySavings: batteryAnnualSavings, investment: { ...investment, totalInvestment: investmentForScenario }, battery, generation, lifespan, bessActive })
   const scheduledBatteryReplacementYears = battery.enabled
     ? Array.from({ length: Math.floor(lifespan / batteryReplacementInterval) }, (_, index) => (index + 1) * batteryReplacementInterval)
     : []
@@ -138,12 +96,12 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
     maintenance: 0,
     replacements: 0,
     residual: 0,
-    cashFlow: -totalInvestment,
-    cumulative: -totalInvestment,
-    discountedCumulative: -totalInvestment,
+    cashFlow: -investmentForScenario,
+    cumulative: -investmentForScenario,
+    discountedCumulative: -investmentForScenario,
   }]
-  const cashFlows = [-totalInvestment]
-  const discountedCumulativeCashFlow = [-totalInvestment]
+  const cashFlows = [-investmentForScenario]
+  const discountedCumulativeCashFlow = [-investmentForScenario]
 
   for (let year = 1; year <= lifespan; year++) {
     const priorBatteryReplacementYears = actualBatteryReplacementYears.filter((replacementYear) => replacementYear < year)
@@ -168,17 +126,17 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
     cashFlowRows.push({ year, savings, maintenance, replacements, residual, cashFlow, cumulative, discountedCumulative })
   }
 
-  const simplePayback = totalInvestment > 0 ? findPaybackYear(cashFlowRows.map((row) => row.cumulative)) : null
+  const simplePayback = finance.paybackYear
   const discountedPayback = totalInvestment > 0 ? findPaybackYear(discountedCumulativeCashFlow) : null
-  const irr = calculateIRR(cashFlows)
-  const npv = calculateNPV(cashFlows, interestRate)
-  const totalSavings = cashFlows.slice(1).reduce((sum, flow) => sum + flow, 0)
-  const roi = totalInvestment > 0 ? ((totalSavings - totalInvestment) / totalInvestment) * 100 : 0
-  const profitabilityIndex = totalInvestment > 0 ? npv / totalInvestment : 0
-  const chartData = cashFlowRows.map((row) => ({
-    ano: row.year,
-    'Fluxo Acumulado': Math.round(row.cumulative),
-    'Fluxo Descontado': Math.round(row.discountedCumulative),
+  const irr = finance.irr === null ? null : finance.irr * 100
+  const npv = finance.npv
+  const totalSavings = finance.flows.slice(1).reduce((sum, flow) => sum + flow, 0)
+  const roi = investmentForScenario > 0 ? ((totalSavings - investmentForScenario) / investmentForScenario) * 100 : 0
+  const profitabilityIndex = investmentForScenario > 0 && Number.isFinite(npv) ? npv / investmentForScenario : 0
+  const chartData = finance.flows.map((_, year) => ({
+    ano: year,
+    'Fluxo Acumulado': Math.round(finance.flows.slice(0, year + 1).reduce((sum, value) => sum + value, 0)),
+    'Fluxo Descontado': Math.round(finance.flows.slice(0, year + 1).reduce((sum, value, index) => sum + value / (1 + interestRate / 100) ** index, 0)),
   }))
   
   return (

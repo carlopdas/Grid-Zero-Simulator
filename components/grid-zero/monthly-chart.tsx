@@ -25,10 +25,10 @@ interface MonthlyChartProps {
 
 // Colors for charts
 const COLORS = {
-  generation: '#f59e0b',
-  consumption: '#3b82f6',
-  import: '#64748b',
-  curtailed: '#ef4444',
+  generation: 'var(--chart-solar)',
+  consumption: 'var(--chart-load)',
+  import: 'var(--chart-import)',
+  curtailed: 'var(--chart-clipping)',
 }
 
 export function MonthlyChart({ results, monthlyConsumption, generation, simulationInputs }: MonthlyChartProps) {
@@ -42,9 +42,17 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
   }
 
   const chartData = MONTH_NAMES.map((month, index) => {
+    const aggregate = results.months?.find((item) => item.month === index)
+    if (aggregate) return {
+      mes: month.substring(0, 3),
+      'Geracao Solar': Math.round(aggregate.generationOriginal),
+      'Consumo': Math.round(aggregate.load),
+      'Importacao Rede': Math.round(aggregate.importPeak + aggregate.importOffPeak),
+      'Curtailed': Math.round(aggregate.curtailed),
+      'Descarga da Bateria': Math.round(aggregate.discharge),
+    }
     const days = DAYS_IN_MONTH[index]
     const monthlyResults = runMonthlySimulation(monthlyInputs, index)
-
     return {
       mes: month.substring(0, 3),
       'Geracao Solar': Math.round(monthlyResults.totalGenerated * days),
