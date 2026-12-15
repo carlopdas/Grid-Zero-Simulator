@@ -104,6 +104,11 @@ export interface TariffConfig {
   monthlyOffPeakConsumption: number // kWh/mes consumidos fora ponta
   // Fatura atual (teto de economia)
   currentMonthlyBill: number // R$/mes - valor da ultima conta
+  minimumMonthlyBillCost?: number
+  calculateWithTaxes?: boolean
+  icmsPercent?: number
+  pisPercent?: number
+  cofinsPercent?: number
   // Lei 14.300/2022
   gdType: GDType
   accessRequestDate?: string // ISO date string
@@ -183,6 +188,8 @@ export interface EconomicResults {
   // Totals AFTER cap (economia real)
   monthlySavings: number // min(grossMonthlySavings, fatura * 0.95)
   annualSavings: number
+  annualSolarSavings?: number
+  annualBatterySavings?: number
   dailySavings: number
   
   // Cap info
@@ -220,7 +227,12 @@ export interface InvestmentConfig {
   annualInterestRate: number
   systemLifespan: number
   tariffInflation: number
+  generalInflation?: number
+  batteryReplacementInterval?: number
+  inverterReplacementYear?: number
+  inverterReplacementCost?: number
 }
+
 
 export interface SizingResults {
   requiredEnergy: number
@@ -237,7 +249,14 @@ export interface SimulationResults {
   hourlyData: HourlySimulationResult[]
   totalGenerated: number
   totalConsumed: number
+  clippingLoss: number
+  solarDirectConsumption: number
+  solarBatteryCharge: number
+  gridBatteryCharge: number
+  batteryLosses: number
+  storageVariationKwh: number
   selfConsumption: number
+
   selfConsumptionPercent: number
   curtailedEnergy: number
   curtailedPercent: number

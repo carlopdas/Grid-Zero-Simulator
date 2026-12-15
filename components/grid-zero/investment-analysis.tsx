@@ -16,8 +16,10 @@ import {
   Area,
   ComposedChart
 } from "recharts"
-import { Calculator, TrendingUp, DollarSign, Clock, Target, Percent } from "lucide-react"
-import { useState } from "react"
+import { Calculator, TrendingUp, DollarSign, Clock, Target, Percent, ChevronDown } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 interface InvestmentAnalysisProps {
   economic: EconomicResults
@@ -26,104 +28,157 @@ interface InvestmentAnalysisProps {
   onInvestmentChange: (investment: InvestmentConfig) => void
 }
 
-// Calculate IRR using Newton-Raphson method
-function calculateIRR(cashFlows: number[], guess: number = 0.1, maxIterations: number = 100, tolerance: number = 0.0001): number | null {
+function calculateNetPresentValueAtRate(cashFlows: number[], rate: number): number {
+  return cashFlows.reduce((npv, flow, year) => npv + flow / Math.pow(1 + rate, year), 0)
+}
+
+function calculateIRR(cashFlows: number[], guess = 0.1, maxIterations = 100, tolerance = 0.0001): number | null {
+  const hasPositiveFlow = cashFlows.some((flow) => flow > 0)
+  const hasNegativeFlow = cashFlows.some((flow) => flow < 0)
+  if (!hasPositiveFlow || !hasNegativeFlow) return null
+
   let rate = guess
-  
-  for (let i = 0; i < maxIterations; i++) {
-    let npv = 0
-    let derivative = 0
-    
-    for (let j = 0; j < cashFlows.length; j++) {
-      npv += cashFlows[j] / Math.pow(1 + rate, j)
-      if (j > 0) {
-        derivative -= j * cashFlows[j] / Math.pow(1 + rate, j + 1)
-      }
-    }
-    
-    if (Math.abs(npv) < tolerance) {
-      return rate * 100 // Return as percentage
-    }
-    
-    if (derivative === 0) break
-    rate = rate - npv / derivative
-    
-    // Prevent unrealistic rates
-    if (rate < -1 || rate > 10) {
-      rate = guess
+
+  for (let iteration = 0; iteration < maxIterations; iteration++) {
+    const npv = calculateNetPresentValueAtRate(cashFlows, rate)
+    if (Math.abs(npv) < tolerance) return rate * 100
+
+    const derivative = cashFlows.reduce((sum, flow, year) =>
+      year === 0 ? sum : sum - year * flow / Math.pow(1 + rate, year + 1), 0)
+    if (!Number.isFinite(derivative) || Math.abs(derivative) < Number.EPSILON) break
+
+    const nextRate = rate - npv / derivative
+    if (!Number.isFinite(nextRate) || nextRate <= -0.99 || nextRate >= 1) break
+    rate = nextRate
+  }
+
+  let low = -0.99
+  let high = 1
+  let lowNpv = calculateNetPresentValueAtRate(cashFlows, low)
+  const highNpv = calculateNetPresentValueAtRate(cashFlows, high)
+  if (!Number.isFinite(lowNpv) || !Number.isFinite(highNpv) || lowNpv * highNpv > 0) return null
+  if (Math.abs(lowNpv) < tolerance) return low * 100
+  if (Math.abs(highNpv) < tolerance) return high * 100
+
+  for (let iteration = 0; iteration < 200; iteration++) {
+    const middle = (low + high) / 2
+    const middleNpv = calculateNetPresentValueAtRate(cashFlows, middle)
+    if (Math.abs(middleNpv) < tolerance) return middle * 100
+    if (lowNpv * middleNpv <= 0) {
+      high = middle
+    } else {
+      low = middle
+      lowNpv = middleNpv
     }
   }
-  
+
+  return ((low + high) / 2) * 100
+}
+
+function findPaybackYear(cumulativeFlows: number[]): number | null {
+  if (cumulativeFlows[0] >= 0) return 0
+
+  for (let year = 1; year < cumulativeFlows.length; year++) {
+    const previous = cumulativeFlows[year - 1]
+    const current = cumulativeFlows[year]
+    if (previous < 0 && current >= 0) {
+      return year - 1 + (-previous / (current - previous))
+    }
+  }
+
   return null
 }
 
-// Calculate NPV
 function calculateNPV(cashFlows: number[], discountRate: number): number {
-  return cashFlows.reduce((npv, cf, i) => {
-    return npv + cf / Math.pow(1 + discountRate / 100, i)
-  }, 0)
+  return cashFlows.reduce((npv, flow, year) => npv + flow / Math.pow(1 + discountRate / 100, year), 0)
+}
+
+function formatCurrency(value: number): string {
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 }
 
 export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange }: InvestmentAnalysisProps) {
-  const [batteryReplacementInterval, setBatteryReplacementInterval] = useState(12)
-  const annualSavings = economic.annualSavings || 0
-  const totalInvestment = investment.totalInvestment || 0
-  const maintenanceCost = investment.annualMaintenanceCost || 0
+  const annualSavings = economic.annualSavings ?? 0
+  const totalInvestment = investment.totalInvestment ?? 0
+  const maintenanceCost = investment.annualMaintenanceCost ?? 0
   const interestRate = investment.annualInterestRate ?? 8
-  const lifespan = investment.systemLifespan || 25
+  const lifespan = Math.max(1, investment.systemLifespan ?? 25)
   const tariffInflation = investment.tariffInflation ?? 3
-  
-  // Generate cash flows
-  const cashFlows: number[] = [-totalInvestment]
-  const cumulativeCashFlow: number[] = [-totalInvestment]
-  const npvCumulativeCashFlow: number[] = [-totalInvestment]
-  
-  const batteryAnnualSavings = Math.min(annualSavings, Math.max(0, economic.batterySolarSavings + economic.arbitrageNetSavings + economic.peakShavingSavings) * 12)
-  const moduleAnnualSavings = annualSavings - batteryAnnualSavings
+  const generalInflation = investment.generalInflation ?? 4
+  const batteryReplacementInterval = Math.max(1, investment.batteryReplacementInterval ?? 12)
+  const inverterReplacementYear = investment.inverterReplacementYear ?? 12
+  const inverterReplacementCost = investment.inverterReplacementCost ?? totalInvestment * 0.1
+  const batteryReplacementCost = battery.capacity * battery.costPerKwh * battery.quantity
+  const batteryAnnualSavings = economic.annualBatterySavings ?? (economic.batterySolarSavings + economic.arbitrageNetSavings + economic.peakShavingSavings) * 12
+  const moduleAnnualSavings = economic.annualSolarSavings ?? annualSavings - batteryAnnualSavings
+  const scheduledBatteryReplacementYears = battery.enabled
+    ? Array.from({ length: Math.floor(lifespan / batteryReplacementInterval) }, (_, index) => (index + 1) * batteryReplacementInterval)
+    : []
+  const actualBatteryReplacementYears = scheduledBatteryReplacementYears.filter((year) => lifespan - year >= 3)
+  const skippedBatteryReplacementYears = scheduledBatteryReplacementYears.filter((year) => lifespan - year < 3)
+  const lastSkippedBatteryReplacementYear = skippedBatteryReplacementYears[skippedBatteryReplacementYears.length - 1] ?? null
+  const residualBatteryValue = lastSkippedBatteryReplacementYear === null
+    ? 0
+    : batteryReplacementCost * Math.max(0, lifespan - lastSkippedBatteryReplacementYear) / batteryReplacementInterval
+
+  type CashFlowRow = {
+    year: number
+    savings: number
+    maintenance: number
+    replacements: number
+    residual: number
+    cashFlow: number
+    cumulative: number
+    discountedCumulative: number
+  }
+
+  const cashFlowRows: CashFlowRow[] = [{
+    year: 0,
+    savings: 0,
+    maintenance: 0,
+    replacements: 0,
+    residual: 0,
+    cashFlow: -totalInvestment,
+    cumulative: -totalInvestment,
+    discountedCumulative: -totalInvestment,
+  }]
+  const cashFlows = [-totalInvestment]
+  const discountedCumulativeCashFlow = [-totalInvestment]
+
   for (let year = 1; year <= lifespan; year++) {
-    const yearsSinceBatteryReplacement = (year - 1) % batteryReplacementInterval
-    const moduleSavings = moduleAnnualSavings * Math.pow(1 - 0.005, year - 1)
-    const batterySavings = batteryAnnualSavings * Math.pow(1 - 0.02, yearsSinceBatteryReplacement)
-    const adjustedSavings = (moduleSavings + batterySavings) * Math.pow(1 + tariffInflation / 100, year - 1)
-    const replacementCost = battery.enabled && year % batteryReplacementInterval === 0
-      ? battery.capacity * battery.costPerKwh * battery.quantity
+    const priorBatteryReplacementYears = actualBatteryReplacementYears.filter((replacementYear) => replacementYear < year)
+    const lastBatteryReplacementYear = priorBatteryReplacementYears.length > 0
+      ? priorBatteryReplacementYears[priorBatteryReplacementYears.length - 1]
       : 0
-    const netCashFlow = adjustedSavings - maintenanceCost - replacementCost
-    cashFlows.push(netCashFlow)
-    cumulativeCashFlow.push(cumulativeCashFlow[year - 1] + netCashFlow)
-    const discountedCF = netCashFlow / Math.pow(1 + interestRate / 100, year)
-    npvCumulativeCashFlow.push(npvCumulativeCashFlow[year - 1] + discountedCF)
+    const yearsSinceBatteryReplacement = year - lastBatteryReplacementYear - 1
+    const moduleSavings = moduleAnnualSavings * Math.pow(1 - 0.005, year - 1)
+    const batterySavingsForYear = batteryAnnualSavings * Math.pow(1 - 0.02, yearsSinceBatteryReplacement)
+    const savings = (moduleSavings + batterySavingsForYear) * Math.pow(1 + tariffInflation / 100, year - 1)
+    const maintenance = maintenanceCost * Math.pow(1 + generalInflation / 100, year - 1)
+    const batteryReplacement = actualBatteryReplacementYears.includes(year) ? batteryReplacementCost : 0
+    const inverterReplacement = inverterReplacementYear > 0 && year === inverterReplacementYear ? inverterReplacementCost : 0
+    const replacements = batteryReplacement + inverterReplacement
+    const residual = year === lifespan ? residualBatteryValue : 0
+    const cashFlow = savings - maintenance - replacements + residual
+    const cumulative = cashFlowRows[year - 1].cumulative + cashFlow
+    const discountedCumulative = discountedCumulativeCashFlow[year - 1] + cashFlow / Math.pow(1 + interestRate / 100, year)
+
+    cashFlows.push(cashFlow)
+    discountedCumulativeCashFlow.push(discountedCumulative)
+    cashFlowRows.push({ year, savings, maintenance, replacements, residual, cashFlow, cumulative, discountedCumulative })
   }
-  
-  // Calculate metrics
-  const simplePayback = totalInvestment > 0 && annualSavings > maintenanceCost
-    ? totalInvestment / (annualSavings - maintenanceCost)
-    : 0
-    
-  // Find discounted payback (year when NPV cumulative becomes positive)
-  let discountedPayback: number | null = null
-  for (let i = 1; i < npvCumulativeCashFlow.length; i++) {
-    if (npvCumulativeCashFlow[i] >= 0) {
-      // Linear interpolation for more accurate payback
-      const prev = npvCumulativeCashFlow[i - 1]
-      const curr = npvCumulativeCashFlow[i]
-      discountedPayback = i - 1 + Math.abs(prev) / (curr - prev)
-      break
-    }
-  }
-  
-  const irr = totalInvestment > 0 ? calculateIRR(cashFlows) : 0
-  const npv = totalInvestment > 0 ? calculateNPV(cashFlows, interestRate) : 0
-  
-  // Total savings over lifespan
-  const totalSavings = cashFlows.slice(1).reduce((sum, cf) => sum + cf, 0)
+
+  const simplePayback = totalInvestment > 0 ? findPaybackYear(cashFlowRows.map((row) => row.cumulative)) : null
+  const discountedPayback = totalInvestment > 0 ? findPaybackYear(discountedCumulativeCashFlow) : null
+  const irr = calculateIRR(cashFlows)
+  const npv = calculateNPV(cashFlows, interestRate)
+  const totalSavings = cashFlows.slice(1).reduce((sum, flow) => sum + flow, 0)
   const roi = totalInvestment > 0 ? ((totalSavings - totalInvestment) / totalInvestment) * 100 : 0
-  
-  // Prepare chart data
-  const chartData = Array.from({ length: lifespan + 1 }, (_, i) => ({
-    ano: i,
-    'Fluxo Acumulado': Math.round(cumulativeCashFlow[i]),
-    'Fluxo Descontado': Math.round(npvCumulativeCashFlow[i])
+  const profitabilityIndex = totalInvestment > 0 ? npv / totalInvestment : 0
+  const chartData = cashFlowRows.map((row) => ({
+    ano: row.year,
+    'Fluxo Acumulado': Math.round(row.cumulative),
+    'Fluxo Descontado': Math.round(row.discountedCumulative),
   }))
   
   return (
@@ -144,78 +199,39 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
           <div className="space-y-2">
             <Label htmlFor="totalInvestment">Investimento Total (R$)</Label>
-            <Input
-              id="totalInvestment"
-              type="number"
-              min={0}
-              step={1000}
-              value={investment.totalInvestment || ''}
-              onChange={(e) => onInvestmentChange({ ...investment, totalInvestment: parseFloat(e.target.value) || 0 })}
-              placeholder="500000"
-            />
+            <Input id="totalInvestment" type="number" min={0} step={1000} value={investment.totalInvestment ?? ''} onChange={(event) => onInvestmentChange({ ...investment, totalInvestment: Number.parseFloat(event.target.value) || 0 })} placeholder="500000" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="maintenanceCost">Manutencao Anual (R$)</Label>
-            <Input
-              id="maintenanceCost"
-              type="number"
-              min={0}
-              step={100}
-              value={investment.annualMaintenanceCost || ''}
-              onChange={(e) => onInvestmentChange({ ...investment, annualMaintenanceCost: parseFloat(e.target.value) || 0 })}
-              placeholder="5000"
-            />
+            <Label htmlFor="maintenanceCost">Manutenção anual (R$)</Label>
+            <Input id="maintenanceCost" type="number" min={0} step={100} value={investment.annualMaintenanceCost ?? ''} onChange={(event) => onInvestmentChange({ ...investment, annualMaintenanceCost: Number.parseFloat(event.target.value) || 0 })} placeholder="5000" />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="interestRate">Taxa de Juros (% a.a.)</Label>
-            <Input
-              id="interestRate"
-              type="number"
-              min={0}
-              max={30}
-              step={0.5}
-              value={investment.annualInterestRate ?? ''}
-              onChange={(e) => onInvestmentChange({ ...investment, annualInterestRate: parseFloat(e.target.value) || 0 })}
-              placeholder="8"
-            />
+            <Label htmlFor="interestRate">Juros (% a.a.)</Label>
+            <Input id="interestRate" type="number" min={0} max={30} step={0.5} value={investment.annualInterestRate ?? 8} onChange={(event) => onInvestmentChange({ ...investment, annualInterestRate: Number.parseFloat(event.target.value) || 0 })} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="lifespan">Vida Util (anos)</Label>
-            <Input
-              id="lifespan"
-              type="number"
-              min={1}
-              max={40}
-              step={1}
-              value={investment.systemLifespan || ''}
-              onChange={(e) => onInvestmentChange({ ...investment, systemLifespan: parseInt(e.target.value) || 25 })}
-              placeholder="25"
-            />
+            <Label htmlFor="lifespan">Vida útil do sistema (anos)</Label>
+            <Input id="lifespan" type="number" min={1} max={40} step={1} value={investment.systemLifespan ?? 25} onChange={(event) => onInvestmentChange({ ...investment, systemLifespan: Number.parseInt(event.target.value, 10) || 25 })} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="batteryReplacementInterval">Vida útil da bateria (anos)</Label>
-            <Input
-              id="batteryReplacementInterval"
-              type="number"
-              min={1}
-              max={30}
-              step={1}
-              value={batteryReplacementInterval}
-              onChange={(event) => setBatteryReplacementInterval(Math.max(1, Number.parseInt(event.target.value, 10) || 12))}
-            />
+            <Label htmlFor="batteryReplacementInterval">Intervalo de troca da bateria (anos)</Label>
+            <Input id="batteryReplacementInterval" type="number" min={1} max={30} step={1} value={investment.batteryReplacementInterval ?? 12} onChange={(event) => onInvestmentChange({ ...investment, batteryReplacementInterval: Math.max(1, Number.parseInt(event.target.value, 10) || 12) })} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="inflation">Inflacao Tarifa (% a.a.)</Label>
-            <Input
-              id="inflation"
-              type="number"
-              min={0}
-              max={20}
-              step={0.5}
-              value={investment.tariffInflation ?? ''}
-              onChange={(e) => onInvestmentChange({ ...investment, tariffInflation: parseFloat(e.target.value) || 0 })}
-              placeholder="3"
-            />
+            <Label htmlFor="inflation">Reajuste da tarifa (% a.a.)</Label>
+            <Input id="inflation" type="number" min={0} max={20} step={0.5} value={investment.tariffInflation ?? 3} onChange={(event) => onInvestmentChange({ ...investment, tariffInflation: Number.parseFloat(event.target.value) || 0 })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="generalInflation">Inflação geral IPCA (% a.a.)</Label>
+            <Input id="generalInflation" type="number" min={0} max={30} step={0.5} value={investment.generalInflation ?? 4} onChange={(event) => onInvestmentChange({ ...investment, generalInflation: Number.parseFloat(event.target.value) || 0 })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="inverterReplacementYear">Ano da troca do inversor</Label>
+            <Input id="inverterReplacementYear" type="number" min={0} max={40} step={1} value={investment.inverterReplacementYear ?? 12} onChange={(event) => onInvestmentChange({ ...investment, inverterReplacementYear: Number.parseInt(event.target.value, 10) || 0 })} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="inverterReplacementCost">Custo da troca (R$)</Label>
+            <Input id="inverterReplacementCost" type="number" min={0} step={1000} value={investment.inverterReplacementCost ?? totalInvestment * 0.1} onChange={(event) => onInvestmentChange({ ...investment, inverterReplacementCost: Number.parseFloat(event.target.value) || 0 })} />
           </div>
         </div>
         
@@ -225,7 +241,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <Clock className="mx-auto mb-1 h-5 w-5 text-amber-600 dark:text-amber-400" />
             <p className="text-xs text-muted-foreground">Payback Simples</p>
             <p className="text-xl font-bold text-amber-600 dark:text-amber-400">
-              {simplePayback > 0 && simplePayback <= lifespan ? simplePayback.toFixed(1) : '-'} anos
+              {simplePayback === null ? 'Não se paga' : `${simplePayback.toFixed(1)} anos`}
             </p>
           </div>
           
@@ -258,6 +274,9 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <p className="text-xs text-muted-foreground">ROI</p>
             <p className="text-xl font-bold text-teal-600 dark:text-teal-400">
               {roi > 0 ? roi.toFixed(0) : '-'}%
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Índice de lucratividade (VPL/investimento): {profitabilityIndex.toFixed(2)}x
             </p>
           </div>
         </div>
@@ -326,6 +345,49 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
           </div>
         )}
         
+        <Collapsible defaultOpen={false}>
+          <div className="rounded-xl border border-border bg-card p-3">
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" className="flex w-full items-center justify-between px-2 text-left">
+                <span className="font-semibold text-foreground">Fluxo de caixa ano a ano</span>
+                <ChevronDown data-icon="inline-end" aria-hidden="true" />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="mt-3 overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Ano</TableHead>
+                      <TableHead className="text-right">Economia</TableHead>
+                      <TableHead className="text-right">O&amp;M</TableHead>
+                      <TableHead className="text-right">Trocas</TableHead>
+                      <TableHead className="text-right">Valor residual</TableHead>
+                      <TableHead className="text-right">Fluxo</TableHead>
+                      <TableHead className="text-right">Acumulado</TableHead>
+                      <TableHead className="text-right">Acumulado descontado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {cashFlowRows.map((row) => (
+                      <TableRow key={row.year}>
+                        <TableCell>{row.year}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.savings)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.maintenance)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.replacements)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.residual)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.cashFlow)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.cumulative)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(row.discountedCumulative)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CollapsibleContent>
+          </div>
+        </Collapsible>
+
         {/* Summary */}
         <div className="rounded-xl bg-secondary p-4">
           <p className="mb-2 text-sm font-semibold text-foreground">Resumo do Investimento</p>

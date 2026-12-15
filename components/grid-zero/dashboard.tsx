@@ -37,7 +37,7 @@ import {
   InvestmentConfig,
   DEFAULT_MONTHLY_IRRADIANCE
 } from "@/lib/grid-zero-types"
-import { runGridZeroSimulation, generateSyntheticProfile, generateSolarFromIrradiance } from "@/lib/simulation-engine"
+import { calculateAnnualSavingsBreakdown, DAYS_IN_MONTH, runGridZeroSimulation, generateSyntheticProfile, generateSolarFromIrradiance } from "@/lib/simulation-engine"
 import { 
   Zap, 
   Battery, 
@@ -61,10 +61,10 @@ const defaultConsumption: ConsumptionProfile = {
   type: 'comercial',
   dailyConsumption: 100,
   weeklyConsumption: 700,
-  monthlyConsumption: 3000,
+  monthlyConsumption: (100 * 365) / 12,
   annualConsumption: 36500,
   hourlyProfile: generateSyntheticProfile('comercial', 100),
-  monthlyProfile: Array(12).fill(3000) // Default 3000 kWh per month
+  monthlyProfile: DAYS_IN_MONTH.map((days) => 100 * days)
 }
 
 const defaultGeneration: GenerationData = {
@@ -123,6 +123,11 @@ const defaultTariff: TariffConfig = {
   monthlyPeakConsumption: 0,
   monthlyOffPeakConsumption: 0,
   currentMonthlyBill: 0,
+  minimumMonthlyBillCost: 0,
+  calculateWithTaxes: false,
+  icmsPercent: 0,
+  pisPercent: 0,
+  cofinsPercent: 0,
   gdType: 'GD1',
   compensationFactor: 1.0
 }
@@ -132,13 +137,22 @@ const defaultInvestment: InvestmentConfig = {
   annualMaintenanceCost: 0,
   annualInterestRate: 8,
   systemLifespan: 25,
-  tariffInflation: 3
+  tariffInflation: 3,
+  generalInflation: 4,
+  batteryReplacementInterval: 12,
+  inverterReplacementYear: 12
 }
 
 const emptyResults: SimulationResults = {
   hourlyData: [],
   totalGenerated: 0,
   totalConsumed: 0,
+  clippingLoss: 0,
+  solarDirectConsumption: 0,
+  solarBatteryCharge: 0,
+  gridBatteryCharge: 0,
+  batteryLosses: 0,
+  storageVariationKwh: 0,
   selfConsumption: 0,
   selfConsumptionPercent: 0,
   curtailedEnergy: 0,
@@ -253,7 +267,7 @@ export function GridZeroDashboard() {
     setIsSimulating(true)
 
     simulationTimerRef.current = setTimeout(() => {
-      const simulationResults = runGridZeroSimulation({
+      const simulationInputs = {
         consumption,
         generation,
         windowClipping,
@@ -261,11 +275,21 @@ export function GridZeroDashboard() {
         generator,
         tariff,
         analysisMode
-      })
+      }
+      const simulationResults = runGridZeroSimulation(simulationInputs)
+      const annualSavings = calculateAnnualSavingsBreakdown(simulationInputs)
+      const resultsWithMonthlyAnnual = {
+        ...simulationResults,
+        economic: {
+          ...simulationResults.economic,
+          annualSavings: annualSavings.total,
+          annualSolarSavings: annualSavings.solar,
+          annualBatterySavings: annualSavings.battery,
+        },
+      }
 
-      // Ignore a stale calculation if inputs changed while it was running.
       if (requestId === simulationRequestRef.current) {
-        setResults(simulationResults)
+        setResults(resultsWithMonthlyAnnual)
         setIsSimulating(false)
       }
       simulationTimerRef.current = null
@@ -457,9 +481,10 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
-              <TariffInputs 
-                tariff={tariff} 
-                onChange={setTariff} 
+              <TariffInputs
+                tariff={tariff}
+                onChange={setTariff}
+                gridExport={results.gridExport}
               />
             </motion.div>
           </TabsContent>

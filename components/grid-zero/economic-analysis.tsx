@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SimulationResults, TariffConfig } from "@/lib/grid-zero-types"
+import { getFinalTariffRate } from "@/lib/simulation-engine"
 import { 
   BarChart, 
   Bar, 
@@ -60,7 +61,11 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
   }
 
   const economic = results.economic
-
+  const peakFinalRate = getFinalTariffRate(tariff.peakRate, tariff)
+  const offPeakFinalRate = getFinalTariffRate(tariff.offPeakRate, tariff)
+  const minimumMonthlyBillCost = tariff.minimumMonthlyBillCost ?? 0
+  const monthlySavingsCeiling = Math.max(0, economic.currentMonthlyBill - minimumMonthlyBillCost)
+  
   // Component breakdown data for pie chart
   const componentData = [
     { 
@@ -161,7 +166,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
               <div className="flex-1">
                 <p className={`font-semibold ${economic.savingsCapApplied ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400'}`}>
                   {economic.savingsCapApplied 
-                    ? 'Teto de Economia Aplicado (95% da fatura)' 
+                    ? 'Teto de economia aplicado (fatura menos custo fixo mínimo)' 
                     : 'Economia dentro do limite realista'}
                 </p>
                 <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -170,8 +175,8 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                     <p className="font-semibold text-foreground">R$ {economic.currentMonthlyBill.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Teto (95%):</span>
-                    <p className="font-semibold text-foreground">R$ {(economic.currentMonthlyBill * 0.95).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
+                    <span className="text-muted-foreground">Teto (fatura − custo fixo):</span>
+                    <p className="font-semibold text-foreground">R$ {monthlySavingsCeiling.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Economia bruta:</span>
@@ -188,8 +193,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 </div>
                 {economic.savingsCapApplied && (
                   <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-                    A economia bruta calculada foi limitada ao teto de 95% da fatura para garantir resultados realistas.
-                    Considere revisar os parametros de geracao, tarifas ou consumo.
+                    A economia bruta foi limitada à fatura atual menos o custo fixo mínimo informado.
                   </p>
                 )}
               </div>
@@ -350,7 +354,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa fora ponta:</span>
-                    <span className="font-medium text-foreground">R$ {tariff.offPeakRate.toFixed(2)}/kWh</span>
+                    <span className="font-medium text-foreground">R$ {offPeakFinalRate.toFixed(2)}/kWh</span>
                   </div>
                   <div className="flex justify-between border-t border-red-200 dark:border-red-800 pt-1 mt-2">
                     <span className="font-semibold text-foreground">Custo total:</span>
@@ -368,7 +372,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa ponta:</span>
-                    <span className="font-medium text-foreground">R$ {tariff.peakRate.toFixed(2)}/kWh</span>
+                    <span className="font-medium text-foreground">R$ {peakFinalRate.toFixed(2)}/kWh</span>
                   </div>
                   <div className="flex justify-between border-t border-green-200 dark:border-green-800 pt-1 mt-2">
                     <span className="font-semibold text-foreground">Beneficio total:</span>
@@ -434,7 +438,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-green-600 dark:text-green-400">Eco_Solar_Direto</span>
                   <span className="text-foreground">
-                    ({economic.solarDirectPeakKwh.toFixed(1)} kWh ponta × R${tariff.peakRate.toFixed(2)} + {economic.solarDirectOffPeakKwh.toFixed(1)} kWh fora ponta × R${tariff.offPeakRate.toFixed(2)}) × 365/12 dias = 
+                    ({economic.solarDirectPeakKwh.toFixed(1)} kWh ponta × R${peakFinalRate.toFixed(2)} + {economic.solarDirectOffPeakKwh.toFixed(1)} kWh fora ponta × R${offPeakFinalRate.toFixed(2)}) × 365/12 = 
                     <strong> R$ {(economic.solarDirectSavings || 0).toFixed(2)}</strong>
                   </span>
                 </div>
@@ -442,7 +446,7 @@ export function EconomicAnalysis({ results, tariff }: EconomicAnalysisProps) {
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-blue-600 dark:text-blue-400">Eco_Bateria_Solar</span>
                   <span className="text-foreground">
-                    {(economic.dailyBatterySolarKwh || 0).toFixed(0)} kWh/dia × 30 × R${((tariff.peakRate + tariff.offPeakRate) / 2).toFixed(2)} = 
+                    ({economic.batterySolarPeakKwh.toFixed(1)} kWh ponta × R${peakFinalRate.toFixed(2)} + {economic.batterySolarOffPeakKwh.toFixed(1)} kWh fora ponta × R${offPeakFinalRate.toFixed(2)}) × 365/12 = 
                     <strong> R$ {(economic.batterySolarSavings || 0).toFixed(2)}</strong>
                   </span>
                 </div>

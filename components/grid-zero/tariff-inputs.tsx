@@ -6,12 +6,14 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { TariffConfig, GDType, GD_COMPENSATION_TABLE } from "@/lib/grid-zero-types"
+import { getFinalTariffRate } from "@/lib/simulation-engine"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DollarSign, Clock, Info, Scale, AlertTriangle, Receipt } from "lucide-react"
 
 interface TariffInputsProps {
   tariff: TariffConfig
   onChange: (tariff: TariffConfig) => void
+  gridExport?: number
 }
 
 // Time options for half-hour intervals
@@ -24,7 +26,14 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
   }
 })
 
-export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
+export function TariffInputs({ tariff, onChange, gridExport = 0 }: TariffInputsProps) {
+  const calculateWithTaxes = tariff.calculateWithTaxes ?? false
+  const totalTaxPercent = (tariff.icmsPercent ?? 0) + (tariff.pisPercent ?? 0) + (tariff.cofinsPercent ?? 0)
+  const hasInjection = gridExport > 0
+  const peakFinalRate = getFinalTariffRate(tariff.peakRate, tariff)
+  const offPeakFinalRate = getFinalTariffRate(tariff.offPeakRate, tariff)
+  const minimumMonthlyBillCost = tariff.minimumMonthlyBillCost ?? 0
+  const monthlySavingsCeiling = Math.max(0, tariff.currentMonthlyBill - minimumMonthlyBillCost)
   const handleToggle = (enabled: boolean) => {
     onChange({ ...tariff, enabled })
   }
@@ -69,9 +78,6 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`
   }
 
-  // Validate required fields
-  const hasRequiredFields = tariff.currentMonthlyBill > 0 && tariff.peakRate > 0 && tariff.offPeakRate > 0
-
   return (
     <Card className="glass-card section-blue animate-fade-in-up">
       <CardHeader className="pb-4">
@@ -105,27 +111,21 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
                 </TooltipTrigger>
                 <TooltipContent className="max-w-sm">
                   <p className="font-semibold mb-1">Teto de Economia</p>
-                  <p className="text-xs">A economia calculada nunca ultrapassara 95% deste valor. Isso garante resultados realistas.</p>
+                  <p className="text-xs">O teto mensal de economia é a fatura atual menos o custo fixo mínimo informado.</p>
                 </TooltipContent>
               </Tooltip>
             </div>
             
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="currentBill" className="font-semibold">Valor da Ultima Conta de Energia (R$/mes)</Label>
-                <Input
-                  id="currentBill"
-                  type="number"
-                  min={0}
-                  step={0.01}
-                  value={tariff.currentMonthlyBill || ''}
-                  onChange={(e) => onChange({ ...tariff, currentMonthlyBill: parseFloat(e.target.value) || 0 })}
-                  placeholder="40625.60"
-                  className="text-lg font-semibold"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Este valor sera usado como teto maximo de economia (95% da fatura)
-                </p>
+                <Label htmlFor="currentBill" className="font-semibold">Valor da última fatura (R$/mês)</Label>
+                <Input id="currentBill" type="number" min={0} step={0.01} value={tariff.currentMonthlyBill || ''} onChange={(event) => onChange({ ...tariff, currentMonthlyBill: Number.parseFloat(event.target.value) || 0 })} placeholder="40625.60" className="text-lg font-semibold" />
+                <p className="text-xs text-muted-foreground">Base para o teto de economia mensal.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="minimumMonthlyBillCost">Custo fixo mínimo da fatura (R$/mês)</Label>
+                <Input id="minimumMonthlyBillCost" type="number" min={0} step={0.01} value={tariff.minimumMonthlyBillCost ?? 0} onChange={(event) => onChange({ ...tariff, minimumMonthlyBillCost: Number.parseFloat(event.target.value) || 0 })} />
+                <p className="text-xs text-muted-foreground">Disponibilidade no grupo B ou demanda mínima faturada no grupo A. Teto atual: R$ {monthlySavingsCeiling.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.</p>
               </div>
             </div>
             
@@ -179,7 +179,7 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
             </Label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="peakRate">Tarifa Ponta (R$/kWh)</Label>
+                <Label htmlFor="peakRate">{calculateWithTaxes ? 'Base ponta (TE + TUSD, R$/kWh)' : 'Tarifa ponta final, com impostos (R$/kWh)'}</Label>
                 <Input
                   id="peakRate"
                   type="number"
@@ -190,10 +190,10 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
                   placeholder="2.74733"
                   className={!tariff.peakRate ? 'border-amber-400' : ''}
                 />
-                <p className="text-xs text-muted-foreground">TE + TUSD + encargos no horario ponta</p>
+                <p className="text-xs text-muted-foreground">{calculateWithTaxes ? 'Informe a soma TE + TUSD antes dos tributos.' : 'Tarifa final faturada, incluindo impostos e encargos.'}</p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="offPeakRate">Tarifa Fora Ponta (R$/kWh)</Label>
+                <Label htmlFor="offPeakRate">{calculateWithTaxes ? 'Base fora ponta (TE + TUSD, R$/kWh)' : 'Tarifa fora ponta final, com impostos (R$/kWh)'}</Label>
                 <Input
                   id="offPeakRate"
                   type="number"
@@ -204,8 +204,41 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
                   placeholder="0.52568"
                   className={!tariff.offPeakRate ? 'border-amber-400' : ''}
                 />
-                <p className="text-xs text-muted-foreground">TE + TUSD + encargos fora ponta</p>
+                <p className="text-xs text-muted-foreground">{calculateWithTaxes ? 'Informe a soma TE + TUSD antes dos tributos.' : 'Tarifa final faturada, incluindo impostos e encargos.'}</p>
               </div>
+            </div>
+            <div className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+              <div className="flex items-center gap-3">
+                <Switch
+                  id="calculateWithTaxes"
+                  checked={calculateWithTaxes}
+                  onCheckedChange={(enabled) => onChange({ ...tariff, calculateWithTaxes: enabled })}
+                />
+                <div>
+                  <Label htmlFor="calculateWithTaxes">Calcular com impostos</Label>
+                  <p className="text-xs text-muted-foreground">{calculateWithTaxes ? 'Informe TE + TUSD antes dos tributos em cada posto.' : 'As tarifas informadas são finais, com impostos.'}</p>
+                </div>
+              </div>
+              {calculateWithTaxes && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="icmsPercent">ICMS (%)</Label>
+                      <Input id="icmsPercent" type="number" min={0} max={99} step={0.1} value={tariff.icmsPercent ?? 0} onChange={(event) => onChange({ ...tariff, icmsPercent: Number.parseFloat(event.target.value) || 0 })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="pisPercent">PIS (%)</Label>
+                      <Input id="pisPercent" type="number" min={0} max={99} step={0.01} value={tariff.pisPercent ?? 0} onChange={(event) => onChange({ ...tariff, pisPercent: Number.parseFloat(event.target.value) || 0 })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="cofinsPercent">COFINS (%)</Label>
+                      <Input id="cofinsPercent" type="number" min={0} max={99} step={0.01} value={tariff.cofinsPercent ?? 0} onChange={(event) => onChange({ ...tariff, cofinsPercent: Number.parseFloat(event.target.value) || 0 })} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Tarifa final = (TE + TUSD) ÷ (1 − (ICMS + PIS + COFINS)). Ponta: R$ {peakFinalRate.toFixed(5)}/kWh; fora ponta: R$ {offPeakFinalRate.toFixed(5)}/kWh.</p>
+                  {totalTaxPercent >= 100 && <p role="alert" className="text-xs text-destructive">A soma dos impostos precisa ser menor que 100%.</p>}
+                </div>
+              )}
             </div>
           </div>
 
@@ -364,12 +397,18 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
                 <p className="text-xs text-muted-foreground">Define automaticamente GD I, II ou III</p>
               </div>
               <div className="space-y-2">
-                <Label>Fator de Compensacao</Label>
-                <div className="flex h-10 items-center rounded-lg bg-secondary px-3">
-                  <span className="text-lg font-bold text-foreground">
-                    {((tariff.compensationFactor || 1) * 100).toFixed(1)}%
-                  </span>
-                </div>
+                <Label htmlFor="compensationFactor">Fator de compensação da Lei 14.300 / Fio B</Label>
+                <Input
+                  id="compensationFactor"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  disabled={!hasInjection}
+                  value={((tariff.compensationFactor ?? 1) * 100).toFixed(1)}
+                  onChange={(event) => onChange({ ...tariff, compensationFactor: (Number.parseFloat(event.target.value) || 0) / 100 })}
+                />
+                {!hasInjection && <p className="text-xs text-muted-foreground">não se aplica sem injeção na rede</p>}
               </div>
             </div>
           </div>
@@ -385,18 +424,18 @@ export function TariffInputs({ tariff, onChange }: TariffInputsProps) {
                 </span>
               </div>
               <div>
-                <span className="text-muted-foreground">Teto Economia (95%): </span>
+                <span className="text-muted-foreground">Teto de economia: </span>
                 <span className="font-bold text-green-600 dark:text-green-400">
-                  R$ {((tariff.currentMonthlyBill || 0) * 0.95).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  R$ {monthlySavingsCeiling.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div>
                 <span className="text-muted-foreground">Tarifa Ponta: </span>
-                <span className="font-medium text-foreground">R$ {(tariff.peakRate || 0).toFixed(5)}/kWh</span>
+                <span className="font-medium text-foreground">R$ {peakFinalRate.toFixed(5)}/kWh</span>
               </div>
               <div>
                 <span className="text-muted-foreground">Tarifa Fora Ponta: </span>
-                <span className="font-medium text-foreground">R$ {(tariff.offPeakRate || 0).toFixed(5)}/kWh</span>
+                <span className="font-medium text-foreground">R$ {offPeakFinalRate.toFixed(5)}/kWh</span>
               </div>
               <div>
                 <span className="text-muted-foreground">Diferenca Ponta/FP: </span>

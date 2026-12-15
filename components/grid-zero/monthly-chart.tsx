@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SimulationInputs, SimulationResults, MONTH_NAMES, GenerationData } from "@/lib/grid-zero-types"
-import { runGridZeroSimulation } from "@/lib/simulation-engine"
+import { DAYS_IN_MONTH, runMonthlySimulation } from "@/lib/simulation-engine"
 import { 
   ComposedChart, 
   Bar,
@@ -32,32 +32,23 @@ const COLORS = {
 }
 
 export function MonthlyChart({ results, monthlyConsumption, generation, simulationInputs }: MonthlyChartProps) {
-  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  const baseDailyLoad = simulationInputs.consumption.hourlyProfile.reduce((sum, value) => sum + value, 0)
+  const monthlyInputs: SimulationInputs = {
+    ...simulationInputs,
+    consumption: {
+      ...simulationInputs.consumption,
+      monthlyProfile: monthlyConsumption ?? simulationInputs.consumption.monthlyProfile,
+    },
+    generation: { ...simulationInputs.generation, ...(generation ?? {}) },
+  }
 
   const chartData = MONTH_NAMES.map((month, index) => {
-    const days = daysInMonth[index]
-    const monthlyCons = monthlyConsumption?.[index] ?? simulationInputs.consumption.dailyConsumption * days
-    const dailyLoad = monthlyCons / days
-    const hourlyLoad = simulationInputs.consumption.hourlyProfile.map((value) =>
-      baseDailyLoad > 0 ? value * dailyLoad / baseDailyLoad : dailyLoad / 24
-    )
-    const monthGeneration = generation?.monthlyGeneration[index] ?? results.totalGenerated * days
-    const generationProfile = generation?.monthlyHourlyProfiles?.[index] ?? generation?.hourlyGeneration ?? simulationInputs.generation.hourlyGeneration
-    const baseDailyGeneration = generationProfile.reduce((sum, value) => sum + value, 0)
-    const hourlyGeneration = generationProfile.map((value) =>
-      baseDailyGeneration > 0 ? value * (monthGeneration / days) / baseDailyGeneration : 0
-    )
-    const monthlyResults = runGridZeroSimulation({
-      ...simulationInputs,
-      consumption: { ...simulationInputs.consumption, dailyConsumption: dailyLoad, hourlyProfile: hourlyLoad },
-      generation: { ...simulationInputs.generation, ...(generation ?? {}), hourlyGeneration }
-    })
+    const days = DAYS_IN_MONTH[index]
+    const monthlyResults = runMonthlySimulation(monthlyInputs, index)
 
     return {
       mes: month.substring(0, 3),
       'Geracao Solar': Math.round(monthlyResults.totalGenerated * days),
-      'Consumo': Math.round(monthlyCons),
+      'Consumo': Math.round((monthlyInputs.consumption.monthlyProfile[index] ?? monthlyInputs.consumption.dailyConsumption * days)),
       'Importacao Rede': Math.round(monthlyResults.gridImport * days),
       'Curtailed': Math.round(monthlyResults.curtailedEnergy * days),
       'Descarga da Bateria': Math.round(monthlyResults.dischargedEnergy * days),
