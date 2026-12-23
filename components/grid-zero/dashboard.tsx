@@ -43,6 +43,7 @@ import {
   DEFAULT_MONTHLY_IRRADIANCE
 } from "@/lib/grid-zero-types"
 import { DAYS_IN_MONTH, generateSyntheticProfile, generateSolarFromIrradiance, simulateYear } from "@/lib/simulation-engine"
+import { batteryLife, resolveInvestment } from "@/lib/finance"
 import { 
   Zap, 
   Battery, 
@@ -458,7 +459,7 @@ export function GridZeroDashboard() {
                 onChange={setBattery}
                 initialSocCalculated={results.days?.[0]?.startSoc}
                 socIterations={results.days?.[0]?.iterations}
-                annualDischargeKwh={results.dischargedEnergy}
+                life={batteryLife(battery, resolveInvestment(investment), results.scenarios?.pvBess.dischargedKwh ?? results.dischargedEnergy ?? 0)}
               />
               <GeneratorInputs 
                 generator={generator} 
@@ -595,8 +596,7 @@ export function GridZeroDashboard() {
                 investment={investment}
                 generation={generation}
                 analysisMode={analysisMode}
-                moduleSavings={results.scenarios?.pvOnly.annualSavings}
-                batterySavings={Math.max(0, (results.scenarios?.pvBess.annualSavings ?? 0) - (results.scenarios?.pvOnly.annualSavings ?? 0))}
+                scenarios={results.scenarios}
                 onInvestmentChange={setInvestment}
               />
             </motion.div>
