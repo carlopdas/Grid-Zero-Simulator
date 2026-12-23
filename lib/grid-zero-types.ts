@@ -289,12 +289,10 @@ export interface EconomicResults {
   irr: number
   npv: number
   
-  // Marginal analysis for optimal sizing
-  marginalSavingsPerBattery: number // R$/mes extra savings per additional battery
-  marginalPaybackYears: number // Years to payback one additional battery
-  isOptimallySized: boolean // true if adding more batteries would reduce ROI
-  peakDeficitKwh: number // kWh deficit during peak hours (after solar/battery)
-  peakCoveragePercent: number // % of peak demand covered by solar+battery
+  // Horário de ponta no ano (item 7 do plano): só existe com a tarifa ligada.
+  peakLoadKwh: number // kWh/ano de consumo no horário de ponta
+  peakDeficitKwh: number // kWh/ano tirados da rede no horário de ponta
+  peakCoveragePercent: number // % do consumo na ponta atendido sem a rede (sol, bateria e gerador)
   
   // Legacy (keep for compatibility)
   gridEnergySaved: number
@@ -316,17 +314,6 @@ export interface InvestmentConfig {
   inverterReplacementCost?: number
 }
 
-
-export interface SizingResults {
-  requiredEnergy: number
-  correctedEnergy: number
-  batteryCount: number
-  requiredPower: number
-  totalCapacity: number
-  systemVoltage: number
-  peakCurrent: number
-  warnings: string[]
-}
 
 export interface SimWarning { id: string; severity: 'info' | 'warning' | 'error'; tab: TabKey; field?: string; message: string }
 export interface DayInfo { date: string; month: number; weekday: Weekday; isHoliday: boolean; holidayName?: string; isBusinessDay: boolean; operates: boolean }
@@ -392,7 +379,6 @@ export interface SimulationResults {
   crossPostoCreditKwh?: number // kWh/ano de consumo abatidos por crédito do outro posto tarifário
   creditFromTe?: boolean // a passagem de crédito entre postos usou as TE informadas
   economic: EconomicResults
-  sizing: SizingResults
 }
 
 export const COMMERCIAL_PROFILE = [
