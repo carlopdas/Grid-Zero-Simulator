@@ -98,6 +98,13 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
       fill: 'var(--chart-discharge)',
       percent: economic.monthlySavings > 0 ? ((economic.arbitrageNetSavings || 0) / economic.monthlySavings * 100) : 0
     },
+    // Energia da rede que o gerador evitou: entra na fatura. O diesel não entra na fatura e fica fora da cascata.
+    { 
+      name: 'Gerador', 
+      value: economic.generatorEnergySavings || 0, 
+      fill: 'var(--generator)',
+      percent: economic.monthlySavings > 0 ? ((economic.generatorEnergySavings || 0) / economic.monthlySavings * 100) : 0
+    },
   ].filter(d => d.value > 0)
   const waterfallData: { name: string; base: number; amount: number; fill: string }[] = [{ name: 'Atual', base: 0, amount: currentBill, fill: 'var(--chart-import)' }]
   let runningBill = currentBill
@@ -112,12 +119,12 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
 
   return (
     <div className="space-y-6">
-      <Badge variant="outline" className="w-fit">Modo: {analysisMode === 'pv-bess' ? 'FV + bateria' : analysisMode === 'pv-only' ? 'Somente FV' : 'Somente carga'}</Badge>
+      <Badge variant="outline" className="w-fit">Modo: {analysisMode === 'pv-bess' ? 'FV + bateria' : analysisMode === 'pv-only' ? 'Somente FV' : 'Somente carga'}{analysisMode !== 'load-only' && (results.generatorEnergy || 0) > 0 ? ' + gerador' : ''}</Badge>
       {/* Main customer bill summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="glass-card section-blue animate-fade-in-up"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Fatura atual</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(currentBill, true)}</p></CardContent></Card>
         <Card className="glass-card section-purple animate-fade-in-up-delay-1"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Fatura nova</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(newBill, true)}</p></CardContent></Card>
-        <Card className="glass-card section-green animate-fade-in-up-delay-2"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Economia</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(economic.monthlySavings, true)}</p><p className="mt-1 text-sm text-muted-foreground">{fmtNum(currentBill > 0 ? economic.monthlySavings / currentBill * 100 : 0)}% · {fmtBRL(economic.dailySavings, true)}/dia · {fmtBRL(economic.annualSavings, true)}/ano</p></CardContent></Card>
+        <Card className="glass-card section-green animate-fade-in-up-delay-2"><CardContent className="p-6 text-center"><p className="text-xs uppercase tracking-wide text-muted-foreground">Economia</p><p className="kpi-value mt-2 text-3xl font-bold text-foreground">{fmtBRL(economic.monthlySavings, true)}</p><p className="mt-1 text-sm text-muted-foreground">{fmtNum(currentBill > 0 ? economic.monthlySavings / currentBill * 100 : 0)}% · {fmtBRL(economic.dailySavings, true)}/dia · {fmtBRL(economic.annualSavings, true)}/ano</p>{(economic.generatorFuelCostMonthly ?? 0) > 0 && <p className="mt-1 text-xs text-muted-foreground">Já desconta o diesel do gerador: {fmtBRL(economic.generatorFuelCostMonthly, true)}/mês</p>}</CardContent></Card>
       </div>
 
       {/* Cap Warning/Info */}
@@ -269,6 +276,19 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <p className="text-xs text-muted-foreground">{(economic.dailyArbitrageDischargeKwh || 0).toFixed(0)} kWh/dia</p>
                 </div>
               </div>
+
+              {((economic.generatorFuelCostMonthly || 0) > 0 || (economic.generatorEnergySavings || 0) > 0) && (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-red-50 dark:bg-red-900/20">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-red-600 dark:text-red-400" />
+                    <span className="text-sm font-medium text-foreground">Gerador</span>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-foreground">R$ {((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Energia evitada R$ {(economic.generatorEnergySavings || 0).toFixed(2)} − diesel R$ {(economic.generatorFuelCostMonthly || 0).toFixed(2)}</p>
+                  </div>
+                </div>
+              )}
               
               <div className="flex items-center justify-between p-3 rounded-lg bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 border-2 border-green-200 dark:border-green-800">
                 <span className="text-sm font-bold text-foreground">TOTAL MENSAL</span>
@@ -415,6 +435,16 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                     <strong> R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}</strong>
                   </span>
                 </div>
+
+                {((economic.generatorFuelCostMonthly || 0) > 0 || (economic.generatorEnergySavings || 0) > 0) && (
+                  <div className="flex justify-between py-1 border-b border-border/50">
+                    <span className="text-red-600 dark:text-red-400">Eco_Gerador</span>
+                    <span className="text-foreground">
+                      R$ {(economic.generatorEnergySavings || 0).toFixed(2)} - R$ {(economic.generatorFuelCostMonthly || 0).toFixed(2)} (diesel) = 
+                      <strong> R$ {((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)).toFixed(2)}</strong>
+                    </span>
+                  </div>
+                )}
                 
                 <div className="flex justify-between py-2 mt-2 rounded bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 px-2">
                   <span className="font-bold text-foreground">TOTAL</span>
