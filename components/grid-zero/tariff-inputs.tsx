@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { TariffConfig, GDType, GD_COMPENSATION_TABLE, ConsumptionProfile, MonthAgg } from "@/lib/grid-zero-types"
+import { TariffConfig, GDType, GridMode, ConsumptionProfile, MonthAgg } from "@/lib/grid-zero-types"
+import { fioBSharePercent, lawFioBSharePercent } from "@/lib/bill"
+import { fmtNum } from "@/lib/format"
 import { buildYear } from "@/lib/calendar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -39,7 +41,10 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
   const businessDaysCount = buildYear(referenceYear, tariff, {} as ConsumptionProfile).filter((day) => day.isBusinessDay).length
   const calculateWithTaxes = tariff.calculateWithTaxes ?? false
   const totalTaxPercent = (tariff.icmsPercent ?? 0) + (tariff.pisPercent ?? 0) + (tariff.cofinsPercent ?? 0)
-  const hasInjection = gridExport > 0
+  const gridMode: GridMode = tariff.gridMode === 'net-metering' ? 'net-metering' : 'zero-export'
+  const injection = gridMode === 'net-metering'
+  const lawShare = lawFioBSharePercent(tariff.gdType ?? 'GD1', referenceYear)
+  const appliedShare = fioBSharePercent(tariff, referenceYear)
   const peakFinalRate = getFinalTariffRate(tariff.peakRate, tariff)
   const offPeakFinalRate = getFinalTariffRate(tariff.offPeakRate, tariff)
   const minimumMonthlyBillCost = tariff.minimumMonthlyBillCost ?? 0
@@ -52,12 +57,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
   }
 
   const handleGDTypeChange = (gdType: GDType) => {
-    const currentYear = new Date().getFullYear()
-    const yearKey = Math.min(Math.max(currentYear, 2023), 2031) as keyof typeof GD_COMPENSATION_TABLE.GD1
-    const compensationPercent = GD_COMPENSATION_TABLE[gdType][yearKey] || 0
-    const compensationFactor = 1 - (compensationPercent / 100)
-    
-    onChange({ ...tariff, gdType, compensationFactor })
+    onChange({ ...tariff, gdType })
   }
 
   const handleDateChange = (dateStr: string) => {
@@ -66,23 +66,11 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
       return
     }
     
-    const date = new Date(dateStr)
-    const gd1Deadline = new Date('2022-01-07')
-    const gd2Deadline = new Date('2023-01-07')
-    
-    let gdType: GDType = 'GD3'
-    if (date <= gd1Deadline) {
-      gdType = 'GD1'
-    } else if (date <= gd2Deadline) {
-      gdType = 'GD2'
-    }
-    
-    const currentYear = new Date().getFullYear()
-    const yearKey = Math.min(Math.max(currentYear, 2023), 2031) as keyof typeof GD_COMPENSATION_TABLE.GD1
-    const compensationPercent = GD_COMPENSATION_TABLE[gdType][yearKey] || 0
-    const compensationFactor = 1 - (compensationPercent / 100)
-    
-    onChange({ ...tariff, accessRequestDate: dateStr, gdType, compensationFactor })
+    // Lei 14.300, art. 26: pedido de acesso em até 12 meses da publicação (07/01/2022) fica na regra antiga (GD I).
+    // Depois disso, GD II. GD III não depende da data (minigeração acima de 500 kW em autoconsumo remoto ou
+    // geração compartilhada) e fica como estava se já estiver escolhido.
+    const gdType: GDType = dateStr <= '2023-01-07' ? 'GD1' : tariff.gdType === 'GD3' ? 'GD3' : 'GD2'
+    onChange({ ...tariff, accessRequestDate: dateStr, gdType })
   }
 
   const formatTime = (value: number) => {
@@ -317,7 +305,6 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2"><Label htmlFor="cipMonthly">CIP (R$/mês)</Label><Input id="cipMonthly" type="number" min={0} value={tariff.cipMonthly ?? 0} onChange={(event) => onChange({ ...tariff, cipMonthly: Number(event.target.value) })} /></div>
             <div className="space-y-2"><Label htmlFor="otherFixedMonthly">Outros fixos (R$/mês)</Label><Input id="otherFixedMonthly" type="number" min={0} value={tariff.otherFixedMonthly ?? 0} onChange={(event) => onChange({ ...tariff, otherFixedMonthly: Number(event.target.value) })} /></div>
-            <div className="space-y-2"><Label htmlFor="fioBRate">TUSD Fio B (R$/kWh)</Label><Input id="fioBRate" type="number" min={0} step="0.0001" value={tariff.fioBRate ?? 0} onChange={(event) => onChange({ ...tariff, fioBRate: Number(event.target.value) })} /></div>
           </div>
           <Collapsible defaultOpen={false}>
             <div className="rounded-xl border border-border bg-secondary/30 p-3">
@@ -408,75 +395,96 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             </div>
           </div>
 
-          {/* Lei 14.300/2022 - GD Type */}
+          {/* Operação com a rede e Lei 14.300/2022 (item 5) */}
           <div className="space-y-4 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-900/20 p-4">
             <div className="flex items-center gap-2">
               <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <Label className="text-base font-semibold text-foreground">Lei 14.300/2022 - Marco Legal GD</Label>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Info className="h-4 w-4 text-muted-foreground cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent className="max-w-sm">
-                  <p className="font-semibold mb-1">Marco Legal da Geracao Distribuida</p>
-                  <p className="text-xs">GD I: Pedido de acesso ate 07/01/2022 - 100% compensacao</p>
-                  <p className="text-xs">GD II: Entre 07/01/2022 e 12 meses da lei - Transicao</p>
-                  <p className="text-xs">GD III: Apos 12 meses da lei - Nova regra</p>
-                </TooltipContent>
-              </Tooltip>
+              <Label className="text-base font-semibold text-foreground">Operação com a rede</Label>
             </div>
-            
-            <RadioGroup
-              value={tariff.gdType}
-              onValueChange={(v) => handleGDTypeChange(v as GDType)}
-              className="grid grid-cols-3 gap-3"
-            >
-              {(['GD1', 'GD2', 'GD3'] as const).map((gd) => (
-                <Label
-                  key={gd}
-                  htmlFor={gd}
-                  className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 p-3 text-center transition-all ${
-                    tariff.gdType === gd
-                      ? 'border-blue-500 bg-blue-100 dark:bg-blue-900/30'
-                      : 'border-border bg-card hover:border-blue-300'
-                  }`}
-                >
-                  <RadioGroupItem value={gd} id={gd} className="sr-only" />
-                  <span className="font-semibold text-foreground">{gd === 'GD1' ? 'GD I' : gd === 'GD2' ? 'GD II' : 'GD III'}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {gd === 'GD1' ? '100% compensacao' : `${GD_COMPENSATION_TABLE[gd][2026]}% desconto`}
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="accessDate">Data do Pedido de Acesso</Label>
-                <Input
-                  id="accessDate"
-                  type="date"
-                  value={tariff.accessRequestDate || ''}
-                  onChange={(e) => handleDateChange(e.target.value)}
-                  className="text-sm"
-                />
-                <p className="text-xs text-muted-foreground">Define automaticamente GD I, II ou III</p>
+            <ToggleGroup type="single" value={gridMode} onValueChange={(value) => value && onChange({ ...tariff, gridMode: value as GridMode })} aria-label="Operação com a rede" className="justify-start">
+              <ToggleGroupItem value="zero-export" aria-pressed={gridMode === 'zero-export'}>Grid Zero (sem injeção)</ToggleGroupItem>
+              <ToggleGroupItem value="net-metering" aria-pressed={gridMode === 'net-metering'}>Com injeção na rede</ToggleGroupItem>
+            </ToggleGroup>
+            <p className="text-xs text-muted-foreground">
+              {injection
+                ? 'A sobra solar que a bateria não guarda vai para a rede e vira crédito: abate o consumo do mesmo posto no mês e, se sobrar, o do outro posto e os meses seguintes (créditos valem 60 meses).'
+                : 'A sobra solar que a bateria não guarda é cortada pelo inversor: não há injeção, crédito nem Fio B.'}
+            </p>
+            {injection && gridExport > 0 && <p className="text-xs text-muted-foreground">Injeção no ano simulado: {fmtNum(gridExport / 1000, 1)} MWh.</p>}
+
+            {injection && <>
+              <div className="flex items-center gap-2 pt-2">
+                <Label className="text-sm font-semibold text-foreground">Lei 14.300/2022</Label>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-sm">
+                    <p className="font-semibold mb-1">Fio B sobre a energia compensada</p>
+                    <p className="text-xs">GD I: existente ou com pedido de acesso até 07/01/2023. Sem Fio B até 2045.</p>
+                    <p className="text-xs">GD II: pedido de acesso depois disso. Paga 15% do Fio B em 2023, 30% em 2024, 45% em 2025, 60% em 2026, 75% em 2027 e 90% em 2028.</p>
+                    <p className="text-xs">GD III: minigeração acima de 500 kW em autoconsumo remoto ou geração compartilhada com titular de 25% ou mais. Paga 100% do Fio B, 40% do Fio A e os encargos P&amp;D, EE e TFSEE até 2028; a conta inclui só o Fio B.</p>
+                    <p className="text-xs">De 2029 em diante vale a regra da ANEEL, ainda sem valor; o simulador usa 100% do Fio B.</p>
+                  </TooltipContent>
+                </Tooltip>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="compensationFactor">Fator de compensação da Lei 14.300 / Fio B</Label>
-                <Input
-                  id="compensationFactor"
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={0.1}
-                  disabled={!hasInjection}
-                  value={((tariff.compensationFactor ?? 1) * 100).toFixed(1)}
-                  onChange={(event) => onChange({ ...tariff, compensationFactor: (Number.parseFloat(event.target.value) || 0) / 100 })}
-                />
-                {!hasInjection && <p className="text-xs text-muted-foreground">não se aplica sem injeção na rede</p>}
+
+              <RadioGroup
+                value={tariff.gdType}
+                onValueChange={(v) => handleGDTypeChange(v as GDType)}
+                className="grid grid-cols-3 gap-3"
+              >
+                {(['GD1', 'GD2', 'GD3'] as const).map((gd) => (
+                  <Label
+                    key={gd}
+                    htmlFor={gd}
+                    className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border-2 p-3 text-center transition-all ${
+                      tariff.gdType === gd
+                        ? 'border-blue-500 bg-blue-100 dark:bg-blue-900/30'
+                        : 'border-border bg-card hover:border-blue-300'
+                    }`}
+                  >
+                    <RadioGroupItem value={gd} id={gd} className="sr-only" />
+                    <span className="font-semibold text-foreground">{gd === 'GD1' ? 'GD I' : gd === 'GD2' ? 'GD II' : 'GD III'}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {gd === 'GD1' ? 'sem Fio B até 2045' : gd === 'GD2' ? `Fio B ${lawFioBSharePercent('GD2', referenceYear)}% em ${referenceYear}` : 'Fio B 100% e Fio A 40%'}
+                    </span>
+                  </Label>
+                ))}
+              </RadioGroup>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="accessDate">Data do Pedido de Acesso</Label>
+                  <Input
+                    id="accessDate"
+                    type="date"
+                    value={tariff.accessRequestDate || ''}
+                    onChange={(e) => handleDateChange(e.target.value)}
+                    className="text-sm"
+                  />
+                  <p className="text-xs text-muted-foreground">Até 07/01/2023 é GD I; depois, GD II. GD III é escolhido à mão.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fioBSharePercent">Fio B pago sobre a energia compensada (%)</Label>
+                  <Input
+                    id="fioBSharePercent"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={tariff.fioBSharePercent ?? ''}
+                    placeholder={String(lawShare)}
+                    onChange={(event) => onChange({ ...tariff, fioBSharePercent: event.target.value === '' ? null : Number(event.target.value) })}
+                  />
+                  <p className="text-xs text-muted-foreground">Vazio usa a lei: {fmtNum(lawShare, 0)}% em {referenceYear}. Na conta: {fmtNum(appliedShare, 0)}%.</p>
+                </div>
+                <div className="space-y-2"><Label htmlFor="fioBRate">TUSD Fio B fora ponta (R$/kWh)</Label><Input id="fioBRate" type="number" min={0} step="0.0001" value={tariff.fioBRate ?? 0} onChange={(event) => onChange({ ...tariff, fioBRate: Number(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="fioBRatePeak">TUSD Fio B ponta (R$/kWh)</Label><Input id="fioBRatePeak" type="number" min={0} step="0.0001" value={tariff.fioBRatePeak ?? ''} placeholder={String(tariff.fioBRate ?? 0)} onChange={(event) => onChange({ ...tariff, fioBRatePeak: event.target.value === '' ? undefined : Number(event.target.value) })} /><p className="text-xs text-muted-foreground">Vazio usa a de fora ponta.</p></div>
+                <div className="space-y-2"><Label htmlFor="teOffPeak">TE fora ponta (R$/kWh)</Label><Input id="teOffPeak" type="number" min={0} step="0.0001" value={tariff.teOffPeak ?? ''} onChange={(event) => onChange({ ...tariff, teOffPeak: event.target.value === '' ? undefined : Number(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="tePeak">TE ponta (R$/kWh)</Label><Input id="tePeak" type="number" min={0} step="0.0001" value={tariff.tePeak ?? ''} onChange={(event) => onChange({ ...tariff, tePeak: event.target.value === '' ? undefined : Number(event.target.value) })} /><p className="text-xs text-muted-foreground">As TE dos dois postos levam o crédito de um posto para o outro (art. 12, § 3º).</p></div>
               </div>
-            </div>
+            </>}
           </div>
 
           {/* Summary */}
