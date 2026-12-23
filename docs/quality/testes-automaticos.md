@@ -8,11 +8,12 @@ usam um cliente comercial fictício (`tests/helpers/fixtures.ts`); nenhum dado r
 
 | Arquivo | O que garante |
 |---|---|
-| `energy-balance.test.ts` | Nas 8.760 horas de cada cenário (os testes de bateria e de gerador ficam como `skip` nos cenários sem eles): geração = uso direto + carga solar + excedente; carga = uso direto + descarga + gerador + rede; nada negativo; potência do PCS e do gerador respeitada; gerador nunca abaixo da potência mínima nem fora da ponta no modo "só na ponta"; SOC entre o mínimo efetivo e o máximo e coerente com a energia que entra e sai (η = √eficiência); SOC contínuo entre dias. Tolerância 0,001 kWh. |
-| `reference-dispatch.test.ts` | Nos cenários de autoconsumo (sem arbitragem ou com `solar_only`), o motor reproduz hora a hora o despacho de uma referência escrita à parte (`tests/helpers/reference.ts`), gerador incluído, e a fatura mensal é igual à fórmula de referência Verde A4 aplicada à mesma série. A divisão ponta/fora ponta dessa conferência é a do próprio motor; o calendário da ANEEL é testado à parte (M3). |
-| `bill.test.ts` | Demanda faturada, tolerância de 5%, ultrapassagem 2×, tributos por dentro, faturamento mínimo e CIP. |
+| `energy-balance.test.ts` | Nas 8.760 horas de cada cenário (os testes de bateria e de gerador ficam como `skip` nos cenários sem eles): geração após o inversor = uso direto + carga solar + corte + injeção; Grid Zero sem injeção e, com injeção, nenhuma sobra cortada; carga = uso direto + descarga + gerador + rede; nada negativo; potência do PCS e do gerador respeitada; gerador nunca abaixo da potência mínima nem fora da ponta no modo "só na ponta"; SOC entre o mínimo efetivo e o máximo e coerente com a energia que entra e sai (η = √eficiência); SOC contínuo entre dias. Tolerância 0,001 kWh. |
+| `reference-dispatch.test.ts` | Nos cenários de autoconsumo (sem arbitragem ou com `solar_only`), o motor reproduz hora a hora o despacho de uma referência escrita à parte (`tests/helpers/reference.ts`), gerador incluído (também nos cenários com injeção, em que o despacho é o mesmo), e nos cenários em Grid Zero a fatura mensal é igual à fórmula de referência Verde A4 aplicada à mesma série. A divisão ponta/fora ponta dessa conferência é a do próprio motor; o calendário da ANEEL é testado à parte (M3). |
+| `bill.test.ts` | Demanda faturada, tolerância de 5%, ultrapassagem 2×, tributos por dentro, faturamento mínimo e CIP; Fio B da Lei 14.300 pelo tipo de GD e pelo ano (60% da GD II em 2026), percentual informado na tela, créditos abatendo a energia de cada posto sem passar do consumo e Fio B pela tarifa do posto. |
 | `finance.test.ts` | VPL, TIR (contra Newton-Raphson independente; uma TIR muito negativa conferida pelo VPL na raiz), payback interpolado e degradação dos módulos no fluxo. |
 | `cash-flow.test.ts` | Fluxo de caixa único (`docs/engineering/modelo-financeiro.md`): reajuste da tarifa e inflação da manutenção e das trocas; ciclos pelos kWh descarregados ÷ capacidade útil, iguais no motor, no fluxo e na aba Bateria; tarifa em dobro não muda os ciclos, com e sem arbitragem; ganho negativo da bateria entra negativo; investimento do "Só FV" igual nas duas telas; indicadores (VPL, TIR, paybacks, economia total) iguais aos da tabela em oito cenários; cenário `b` ano a ano contra uma conta de referência escrita à parte; regras de troca (pelos ciclos com a vida acumulada, pela vida máxima, intervalo fixo, sem troca no último ano, vida mínima de 1 ano), valor residual, custo padrão do inversor nos dois cenários, modo "Sem sistema", vida útil não inteira e padrões de projetos antigos. |
+| `grid-injection.test.ts` | Grid Zero e injeção (`docs/engineering/modelo-injecao.md`): em Grid Zero nada é injetado e não há crédito nem Fio B, inclusive em GD II (A3); projeto sem o campo fica em Grid Zero; indicador do corte do inversor no ano e nos meses (A4); com injeção, o mesmo despacho do Grid Zero com a sobra injetada, sem a bateria injetar; créditos e fatura de cada mês contra uma conta de referência escrita à parte em três cenários; passagem de crédito para a ponta pela relação das TE e, sem elas, pela das tarifas totais com aviso; crédito que sobra no ano; janeiro com o saldo de dezembro; diferença de economia igual ao valor dos créditos em GD I; parcelas da economia somando o total; percentual do Fio B informado; crédito da ponta abatendo a fora ponta; ano típico diferente da primeira volta (350 kWp) e igual a uma terceira; tipo de GD de projetos antigos refeito; autoconsumo sem a energia de partida da bateria (N1), sem ajuste nos cenários de SOC automático e com η × (260 − 26) kWh no de SOC inicial de 100%. |
 | `calendar.test.ts` | 365 dias, fins de semana, feriados nacionais fixos, modo de dias úteis fixos, perfil por dia da semana. |
 | `validation.test.ts` | Avisos para dados inválidos ou incompletos. |
 | `battery-dispatch.test.ts` | Estratégias da bateria (`docs/engineering/modelo-bess.md`): autoconsumo ≤ 100% e descarga solar dentro do que entrou de sol; nenhuma hora com descarga e recarga pela rede juntas; SOC no alvo no início da ponta em pelo menos 95% dos dias úteis; sem sol excedente, nenhuma descarga conta como solar; sem tarifa, a arbitragem opera como autoconsumo; mais potência de carga não reduz a economia; `solar_only` não compra da rede; arbitragem só descarrega na ponta; `arbitrage_only` não carrega com sol; falta de recarga medida no início da ponta. |
@@ -29,7 +30,7 @@ usam um cliente comercial fictício (`tests/helpers/fixtures.ts`); nenhum dado r
 | 3. PV com bateria e diesel | `d` (só na ponta), `d2` (sempre que faltar) |
 | 4. Bateria totalmente carregada | `f1` (SOC inicial 100%) |
 | 5. Bateria no SOC mínimo | `f2` (SOC inicial 10%) |
-| 6. Excedente solar | `g` (domingo sem carga), `b` |
+| 6. Excedente solar | `g` (domingo sem carga), `b`; com injeção na rede: `h`, `h2` (sobra crédito), `h3` (com bateria) |
 | 7. Déficit solar | todos (noite) |
 | 8. Gerador indisponível | `b` |
 | 9. Pico de demanda | `bill.test.ts` (ultrapassagem) |
@@ -54,12 +55,10 @@ simulação e ficam para o item 11.
 Decisões em aberto registradas nos testes:
 - M3: o teste do calendário usa os feriados móveis ligados. Com o padrão atual (desligado), 17/02,
   03/04 e 04/06 contam como dias úteis de ponta. Ligar por padrão ou não é decisão do item 11.
-- O balanço solar ainda não inclui exportação. Em 23/12/2026 ficou decidido que o simulador também
-  simula a injeção na rede: o item 5 ajusta o balanço e os testes A3.
 
 ## Evidência
 
-Cada entrega guarda a saída de `pnpm test`. Na versão do item 4: 200 testes, 171 aprovados,
-24 pulados (não se aplicam ao cenário), 5 `todo` (todos reprovando como esperado, mostrando os
-problemas que faltam: A3, A4, M3 e o achado N1), 0 falhas. No item 3 eram 186 testes e 7 `todo`;
-no item 2, 150 testes e 8 `todo`; no item 0, 140 testes e 13 `todo`.
+Cada entrega guarda a saída de `pnpm test`. Na versão do item 5: 270 testes, 233 aprovados,
+36 pulados (não se aplicam ao cenário), 1 `todo` (M3, reprovando como esperado), 0 falhas. No item 4
+eram 200 testes e 5 `todo`; no item 3, 186 testes e 7 `todo`; no item 2, 150 testes e 8 `todo`; no item 0,
+140 testes e 13 `todo`.
