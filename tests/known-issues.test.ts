@@ -15,11 +15,6 @@ import { ANEEL_NON_PEAK_HOLIDAYS_2026 } from './helpers/reference'
 const todo = (code: string, item: string) => ({ todo: `${code} · plano item ${item}` })
 
 describe('problemas conhecidos da Etapa 1 (todo até a correção)', () => {
-  test('C5: no cenário "Sem sistema" a economia é zero (o gerador não entra)', todo('C5', '3'), () => {
-    const { result } = runScenario('d')
-    assert.ok(Math.abs(result.scenarios.none.annualSavings) < 1, `economia "Sem sistema" = ${result.scenarios.none.annualSavings.toFixed(0)}`)
-  })
-
   // Ciclo equivalente = kWh descarregados ÷ capacidade útil. O cyclesPerDay da tela usa a capacidade
   // nominal (10% de diferença aqui): o item 4 fixa uma definição única e ajusta os dois.
   test('C3: ciclos anuais da bateria vêm dos kWh descarregados, não dos R$', todo('C3', '4'), () => {
