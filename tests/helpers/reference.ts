@@ -34,7 +34,9 @@ export function refGeneration(kwp: number, month: number): number[] {
 // Lei 14.300/2022, art. 27: parcela da TUSD Fio B paga sobre a energia compensada (GD II).
 export const FIO_B_SHARE: Record<number, number> = { 2023: 0.15, 2024: 0.3, 2025: 0.45, 2026: 0.6, 2027: 0.75, 2028: 0.9 }
 
-export interface RefBillInput { energyPeak: number; energyOffPeak: number; demandKw: number; compensatedKwh?: number }
+// energyPeak / energyOffPeak: kWh faturados (já sem o que os créditos abateram). fioBPeak / fioBOffPeak: kWh compensados
+// em cada posto, sobre os quais incide a parcela do Fio B.
+export interface RefBillInput { energyPeak: number; energyOffPeak: number; demandKw: number; fioBPeak?: number; fioBOffPeak?: number }
 export interface RefBill { total: number; subtotal: number; overrun: number; fioB: number; billedKw: number }
 
 // Verde A4, demanda única: faturada = max(contratada, medida); ultrapassagem acima de 105% da contratada
@@ -43,8 +45,8 @@ export function refBill(input: RefBillInput, tariff: TariffConfig, year = 2026):
   const contracted = tariff.contractedDemand
   const billedKw = Math.max(contracted, input.demandKw)
   const overrun = input.demandKw > contracted * 1.05 ? 2 * tariff.demandRate * (input.demandKw - contracted) : 0
-  const share = tariff.gdType === 'GD1' ? 0 : (FIO_B_SHARE[year] ?? 1)
-  const fioB = (input.compensatedKwh ?? 0) * (tariff.fioBRate ?? 0) * share
+  const share = tariff.fioBSharePercent != null ? tariff.fioBSharePercent / 100 : tariff.gdType === 'GD1' ? 0 : tariff.gdType === 'GD3' ? 1 : (FIO_B_SHARE[Math.max(2023, year)] ?? 1)
+  const fioB = ((input.fioBPeak ?? 0) * (tariff.fioBRatePeak ?? tariff.fioBRate ?? 0) + (input.fioBOffPeak ?? 0) * (tariff.fioBRate ?? 0)) * share
   const subtotal = input.energyPeak * tariff.peakRate + input.energyOffPeak * tariff.offPeakRate + billedKw * tariff.demandRate + overrun + fioB
   const tax = tariff.calculateWithTaxes ? ((tariff.icmsPercent ?? 0) + (tariff.pisPercent ?? 0) + (tariff.cofinsPercent ?? 0)) / 100 : 0
   return { total: subtotal / (1 - tax), subtotal, overrun, fioB, billedKw }
@@ -99,4 +101,35 @@ export function refFuelLiters(generatorByHour: number[], nominalKw: number, f0: 
   let liters = 0
   for (const g of generatorByHour) if (g > 0) liters += f0 * nominalKw + f1 * g
   return liters
+}
+
+// Créditos de energia injetada (Lei 14.300/2022, art. 12 e 13), escritos em reais de TE: cada kWh de crédito leva a TE
+// do posto em que foi injetado e cada kWh de consumo abatido custa a TE do seu posto. Mesmo posto primeiro (kWh por
+// kWh), depois o outro posto pelo valor; o que sobra passa ao mês seguinte. O ano se repete: a segunda volta começa
+// com o saldo do fim da primeira.
+export interface RefCreditMonth { usePeak: number; useOffPeak: number; injPeak: number; injOffPeak: number }
+export interface RefCreditResult { peak: number; offPeak: number; balance: number }
+export function refCredits(months: RefCreditMonth[], tePeak: number, teOffPeak: number): RefCreditResult[] {
+  const run = (startPeak: number, startOffPeak: number) => {
+    let bankPeak = startPeak, bankOffPeak = startOffPeak
+    const out: RefCreditResult[] = []
+    for (const m of months) {
+      bankPeak += m.injPeak
+      bankOffPeak += m.injOffPeak
+      const samePeak = Math.min(m.usePeak, bankPeak), sameOffPeak = Math.min(m.useOffPeak, bankOffPeak)
+      bankPeak -= samePeak
+      bankOffPeak -= sameOffPeak
+      // valor em TE do crédito que sobra e do consumo que falta
+      const lackPeakValue = (m.usePeak - samePeak) * tePeak
+      const fromOffPeakValue = Math.min(bankOffPeak * teOffPeak, lackPeakValue)
+      bankOffPeak -= fromOffPeakValue / teOffPeak
+      const lackOffPeakValue = (m.useOffPeak - sameOffPeak) * teOffPeak
+      const fromPeakValue = Math.min(bankPeak * tePeak, lackOffPeakValue)
+      bankPeak -= fromPeakValue / tePeak
+      out.push({ peak: samePeak + fromOffPeakValue / tePeak, offPeak: sameOffPeak + fromPeakValue / teOffPeak, balance: bankPeak + bankOffPeak })
+    }
+    return { out, endPeak: bankPeak, endOffPeak: bankOffPeak }
+  }
+  const first = run(0, 0)
+  return run(first.endPeak, first.endOffPeak).out
 }

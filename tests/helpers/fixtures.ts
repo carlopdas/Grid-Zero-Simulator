@@ -1,6 +1,6 @@
 // Cliente comercial fictício usado em todos os testes. Nenhum dado de cliente real.
 // Mesmas entradas da auditoria independente da Etapa 1 (grid-zero/etapa1/calc/common.js).
-import type { AnalysisMode, BatteryStrategy, GDType, GeneratorDispatchMode, SimulationInputs } from '../../lib/grid-zero-types'
+import type { AnalysisMode, BatteryStrategy, GDType, GeneratorDispatchMode, GridMode, SimulationInputs } from '../../lib/grid-zero-types'
 
 export const REFERENCE_YEAR = 2026
 export const PV_SHAPE = [0, 0, 0, 0, 0, 0.05, 0.15, 0.35, 0.55, 0.75, 0.9, 0.95, 1.0, 0.95, 0.85, 0.7, 0.5, 0.3, 0.1, 0.02, 0, 0, 0, 0]
@@ -34,6 +34,11 @@ export interface CaseOptions {
   compensationFactor?: number
   fioBRate?: number
   movableHolidays?: boolean
+  gridMode?: GridMode
+  fioBRatePeak?: number
+  fioBSharePercent?: number | null
+  tePeak?: number
+  teOffPeak?: number
 }
 
 export function makeInputs(o: CaseOptions = {}): SimulationInputs {
@@ -74,6 +79,9 @@ export function makeInputs(o: CaseOptions = {}): SimulationInputs {
       gdType: o.gdType ?? 'GD1', compensationFactor: o.compensationFactor ?? 1, businessDaysMode: 'calendar', referenceYear: REFERENCE_YEAR, holidays: [],
       includeMovableHolidays: o.movableHolidays ?? false, cipMonthly: 0, otherFixedMonthly: 0, fioBRate: o.fioBRate ?? 0,
       demandTolerancePercent: 5, demandOverrunMultiplier: 2, billReferenceMonth: null,
+      ...(o.gridMode ? { gridMode: o.gridMode } : {}), ...(o.fioBRatePeak !== undefined ? { fioBRatePeak: o.fioBRatePeak } : {}),
+      ...(o.fioBSharePercent !== undefined ? { fioBSharePercent: o.fioBSharePercent } : {}),
+      ...(o.tePeak !== undefined ? { tePeak: o.tePeak } : {}), ...(o.teOffPeak !== undefined ? { teOffPeak: o.teOffPeak } : {}),
     },
     analysisMode: o.mode ?? 'pv-only',
   }
@@ -82,6 +90,7 @@ export function makeInputs(o: CaseOptions = {}): SimulationInputs {
 // Cenários de referência (mesmos ids da Etapa 1). "matchesReference" marca os que o motor deve
 // reproduzir hora a hora contra o despacho independente de tests/helpers/reference.ts.
 export interface Scenario { id: string; description: string; options: CaseOptions; matchesReference: boolean }
+export const INJECTION: CaseOptions = { gridMode: 'net-metering', gdType: 'GD2', fioBRate: 0.1, fioBRatePeak: 1.2, tePeak: 0.45, teOffPeak: 0.29 }
 
 export const SCENARIOS: Scenario[] = [
   { id: 'a', description: 'FV 150 kWp sem bateria e sem gerador', options: { mode: 'pv-only' }, matchesReference: true },
@@ -94,7 +103,11 @@ export const SCENARIOS: Scenario[] = [
   { id: 'e', description: 'FV 250 kWp, inversor 120 kW CA (clipping), PCS 50 kW', options: { mode: 'pv-bess', kwp: 250, bess: true, inverterKw: 120, pcs: 50 }, matchesReference: true },
   { id: 'f1', description: 'FV 250 + bateria, SOC inicial manual 100%', options: { mode: 'pv-bess', kwp: 250, bess: true, socMode: 'manual', initialSoc: 100 }, matchesReference: true },
   { id: 'f2', description: 'FV 250 + bateria, SOC inicial manual no mínimo (10%)', options: { mode: 'pv-bess', kwp: 250, bess: true, socMode: 'manual', initialSoc: 10 }, matchesReference: true },
-  { id: 'g', description: 'FV 150 só FV, domingo sem carga (excedente), GD2 com Fio B', options: { mode: 'pv-only', gdType: 'GD2', compensationFactor: 0.838, fioBRate: 0.25 }, matchesReference: true },
+  { id: 'g', description: 'FV 150 só FV, domingo sem carga (excedente), GD2 com Fio B, Grid Zero', options: { mode: 'pv-only', gdType: 'GD2', compensationFactor: 0.838, fioBRate: 0.25 }, matchesReference: true },
+  // Com injeção na rede (item 5). TE e Fio B por posto de um A4 Verde fictício.
+  { id: 'h', description: 'FV 250 só FV com injeção na rede, GD II 2026', options: { mode: 'pv-only', kwp: 250, ...INJECTION }, matchesReference: true },
+  { id: 'h2', description: 'FV 600 só FV com injeção: crédito passa para a ponta e sobra', options: { mode: 'pv-only', kwp: 600, ...INJECTION }, matchesReference: true },
+  { id: 'h3', description: 'FV 250 + bateria 260 kWh com injeção na rede', options: { mode: 'pv-bess', kwp: 250, bess: true, ...INJECTION }, matchesReference: true },
 ]
 
 export function scenario(id: string): Scenario {
