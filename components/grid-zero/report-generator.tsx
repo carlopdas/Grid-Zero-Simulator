@@ -66,6 +66,11 @@ export function ReportGenerator({
         energiaConsumida: results.totalConsumed,
         autoconsumo: results.selfConsumptionPercent,
         energiaCurtailed: results.curtailedEnergy,
+        operacaoRede: results.gridMode === 'net-metering' ? 'com injeção' : 'Grid Zero',
+        energiaInjetada: results.gridExport,
+        energiaCompensada: results.compensatedEnergy ?? 0,
+        fioBAnual: results.fioBCost ?? 0,
+        corteInversor: results.clippingLoss,
         independenciaEnergetica: results.energyIndependence,
         energiaArmazenada: results.storedEnergy,
         energiaDescarregada: results.dischargedEnergy
@@ -207,9 +212,9 @@ export function ReportGenerator({
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-red-400" />
-                  <p className="text-sm text-muted-foreground">Energia Curtailed</p>
+                  <p className="text-sm text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Energia Curtailed'}</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{results.curtailedEnergy.toFixed(1)} kWh</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy).toFixed(1)} kWh</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">

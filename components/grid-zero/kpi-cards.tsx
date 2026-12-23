@@ -105,15 +105,27 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
         colorClass="text-battery"
         bgClass="bg-battery/10"
       />
-      <KPICard
-        title="Energia Curtailed"
-        value={`${daily(results.curtailedEnergy).toFixed(1)} kWh`}
-        subtitle={`${results.curtailedPercent.toFixed(1)}% da geração`}
-        icon={<AlertTriangle className="h-5 w-5" />}
-        trend={results.curtailedPercent > 20 ? 'down' : 'neutral'}
-        colorClass="text-curtailed"
-        bgClass="bg-curtailed/10"
-      />
+      {results.gridMode === 'net-metering' ? (
+        <KPICard
+          title="Injeção na rede"
+          value={`${daily(results.gridExport).toFixed(1)} kWh`}
+          subtitle={`${(results.totalGenerated > 0 ? results.gridExport / results.totalGenerated * 100 : 0).toFixed(1)}% da geração${results.clippingLoss > 0 ? ` · corte do inversor ${daily(results.clippingLoss).toFixed(1)} kWh` : ''}`}
+          icon={<ArrowUp className="h-5 w-5" />}
+          trend="neutral"
+          colorClass="text-curtailed"
+          bgClass="bg-curtailed/10"
+        />
+      ) : (
+        <KPICard
+          title="Energia Curtailed"
+          value={`${daily(results.curtailedEnergy).toFixed(1)} kWh`}
+          subtitle={`${results.curtailedPercent.toFixed(1)}% da geração${results.clippingLoss > 0 ? ` · corte do inversor ${daily(results.clippingLoss).toFixed(1)} kWh` : ''}`}
+          icon={<AlertTriangle className="h-5 w-5" />}
+          trend={results.curtailedPercent > 20 ? 'down' : 'neutral'}
+          colorClass="text-curtailed"
+          bgClass="bg-curtailed/10"
+        />
+      )}
       <KPICard
         title="Independência"
         value={`${results.energyIndependence.toFixed(1)}%`}

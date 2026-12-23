@@ -9,9 +9,9 @@ import { DayResult, HourlySimulationResult } from "@/lib/grid-zero-types"
 import { ENERGY_SERIES } from "@/lib/chart-colors"
 
 type FlowView = "day" | "year"
-type FlowNodeId = "solar" | "grid" | "generator" | "battery" | "load" | "curtailment" | "losses"
+type FlowNodeId = "solar" | "grid" | "generator" | "battery" | "load" | "export" | "curtailment" | "clipping" | "losses"
 
-const NODE_ORDER: FlowNodeId[] = ["solar", "grid", "generator", "battery", "load", "curtailment", "losses"]
+const NODE_ORDER: FlowNodeId[] = ["solar", "grid", "generator", "battery", "load", "export", "curtailment", "clipping", "losses"]
 
 const NODE_META: Record<FlowNodeId, { name: string; color: string }> = {
   solar: { name: "Solar", color: ENERGY_SERIES.solarUseful.color },
@@ -19,13 +19,15 @@ const NODE_META: Record<FlowNodeId, { name: string; color: string }> = {
   generator: { name: "Gerador", color: ENERGY_SERIES.gridExport.color },
   battery: { name: "Bateria", color: ENERGY_SERIES.discharge.color },
   load: { name: "Carga", color: ENERGY_SERIES.load.color },
+  export: { name: "Injeção na rede", color: ENERGY_SERIES.gridExport.color },
   curtailment: { name: "Curtailment", color: ENERGY_SERIES.curtailed.color },
+  clipping: { name: "Corte do inversor", color: ENERGY_SERIES.curtailed.color },
   losses: { name: "Perdas", color: "var(--muted-foreground)" },
 }
 
 const MIN_LINK_KWH = 0.05
 const ENTRY_NODES: FlowNodeId[] = ["solar", "grid", "generator"]
-const EXIT_NODES: FlowNodeId[] = ["load", "curtailment", "losses"]
+const EXIT_NODES: FlowNodeId[] = ["load", "export", "curtailment", "clipping", "losses"]
 
 const kwhFormatter = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const formatKwh = (value: number) => kwhFormatter.format(Number.isFinite(value) ? value : 0)
@@ -44,6 +46,8 @@ function sumFlows(rows: HourlySimulationResult[]) {
     generatorToLoad: 0,
     batteryToLoad: 0,
     solarToCurtailment: 0,
+    solarToExport: 0,
+    solarToClipping: 0,
     batteryInput: 0,
   }
   for (const row of rows) {
@@ -54,6 +58,8 @@ function sumFlows(rows: HourlySimulationResult[]) {
     totals.generatorToLoad += row.generatorOutput
     totals.batteryToLoad += row.batteryDischarge
     totals.solarToCurtailment += row.curtailed
+    totals.solarToExport += row.gridExport
+    totals.solarToClipping += row.originalGeneration - row.clippedGeneration
     totals.batteryInput += row.batteryChargeSolar + row.batteryChargeGrid
   }
   return totals
@@ -191,7 +197,9 @@ export function EnergyFlow({ days, selectedDay, capacityKwh }: EnergyFlowProps) 
       { source: "grid", target: "load", value: sums.gridToLoad, color: NODE_META.grid.color },
       { source: "generator", target: "load", value: sums.generatorToLoad, color: NODE_META.generator.color },
       { source: "battery", target: "load", value: sums.batteryToLoad, color: NODE_META.battery.color },
+      { source: "solar", target: "export", value: sums.solarToExport, color: NODE_META.export.color },
       { source: "solar", target: "curtailment", value: sums.solarToCurtailment, color: NODE_META.curtailment.color },
+      { source: "solar", target: "clipping", value: sums.solarToClipping, color: NODE_META.clipping.color },
       { source: "battery", target: "losses", value: batteryToLosses, color: NODE_META.losses.color },
     ]
     const activeLinks = candidates.filter((link) => link.value > MIN_LINK_KWH)
