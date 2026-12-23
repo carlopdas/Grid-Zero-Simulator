@@ -1,6 +1,7 @@
 import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types'
 import { resolveGenerator } from './generator'
 import { impliedFactorText, impliedMonthlyFactors } from './consumption'
+import { fmtNum } from './format'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
@@ -14,7 +15,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   if (Math.abs((battery.minSoc ?? 0) - (100 - (battery.dod ?? 100))) > 0.5) add('dod-soc-mismatch', 'battery', 'DOD e SOC mínimo estão divergentes.', 'warning', 'dod')
   if (generation.installedPower > 0) {
     const specific = generation.annualGeneration / generation.installedPower
-    if (Number.isFinite(specific) && (specific < 1100 || specific > 2000)) add('specific-yield', 'pv', `Geração específica ${specific.toFixed(0)} kWh/kWp/ano fora de 1.100–2.000.`, 'warning', 'annualGeneration')
+    if (Number.isFinite(specific) && (specific < 1100 || specific > 2000)) add('specific-yield', 'pv', `Geração específica ${fmtNum(specific, 0)} kWh/kWp/ano fora de 1.100–2.000.`, 'warning', 'annualGeneration')
   }
   if (tariff.currentMonthlyBill > 0 && result?.months?.length) {
     const selected = tariff.billReferenceMonth == null ? null : result.months[tariff.billReferenceMonth - 1]
@@ -23,7 +24,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     if (Math.abs(difference) > 0.1) add('bill-divergence', 'tariff', `Fatura estimada ${estimate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} diverge ${Math.abs(difference * 100).toFixed(1)}% da informada.`, 'warning', 'currentMonthlyBill')
   }
   if (tariff.currentMonthlyBill > 0 && (result?.economic?.savingsCapApplied ?? false)) add('savings-cap', 'tariff', `A trava cortou ${(result?.economic?.savingsCapCut ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês; indica erro nos dados.`, 'error', 'currentMonthlyBill')
-  if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${result.gridChargeShortfallKwh.toFixed(1)} kWh para o alvo.`, 'warning', 'arbitrageDailyLimit')
+  if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${fmtNum(result.gridChargeShortfallKwh)} kWh no ano para chegar ao SOC alvo.`, 'warning', 'arbitrageDailyLimit')
   if (consumption.weekly?.monthlyMode === 'kwh' && consumption.weekly.monthlyKwh.some((value) => value === 0)) add('zero-month-consumption', 'consumption', 'Há mês com consumo zero no modo kWh.', 'warning', 'monthlyKwh')
   // Item 6 (C1): no modo kWh, o total de cada mês vem da aba 12 meses e os kW horários só dão a forma da curva.
   // Sem campo: os campos dos 12 meses ficam numa aba interna que não está montada; o botão abre a aba Consumo.
@@ -49,7 +50,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     if (tariff.gdType === 'GD1' && !tariff.accessRequestDate && tariff.fioBSharePercent == null) add('gd1-without-date', 'tariff', 'Com injeção, o tipo de GD está em GD I (sem Fio B até 2045) e não há data do pedido de acesso: GD I vale só para pedidos até 07/01/2023.', 'info', 'accessDate')
     const year = tariff.referenceYear ?? new Date().getFullYear()
     if (tariff.gdType === 'GD2' && tariff.fioBSharePercent == null && year < 2029 && (result?.fioBCost ?? 0) > 0) add('fio-b-rises', 'tariff', `O Fio B da GD II sobe a cada ano até 90% em 2028 e vai a 100% de 2029 em diante (premissa), mas o fluxo de caixa repete o percentual de ${year} em todos os anos: a economia dos anos seguintes fica um pouco maior do que a real.`, 'info', 'fioBSharePercent')
-    if ((result?.unusedCreditsKwh ?? 0) > 1) add('credits-unused', 'tariff', `Sobram ${kwh(result?.unusedCreditsKwh ?? 0)} de créditos por ano: eles vencem em 60 meses sem uso.`, 'info', 'gridMode')
+    if ((result?.unusedCreditsKwh ?? 0) > 1) add('credits-unused', 'tariff', `Sobram ${kwh(result?.unusedCreditsKwh ?? 0)}/ano de créditos: eles vencem em 60 meses sem uso.`, 'info', 'gridMode')
   }
   const generator = resolveGenerator(inputs.generator)
   if (generator.enabled && inputs.analysisMode !== 'load-only' && generator.nominalPower > 0) {

@@ -64,7 +64,7 @@ export function buildInsights(
     insights.push({
       id: 'high-curtailment',
       severity: 'attention',
-      title: 'Curtailment alto',
+      title: 'Corte alto da geração',
       value: `${fmtNum(totalCurtailed, 0)} kWh/ano (${fmtNum(curtailedShare * 100)}% da geração)`,
       suggestion: 'Aumente a carga diurna, ajuste o window clipping ou avalie baterias.',
       magnitude: curtailedShare,
@@ -165,7 +165,7 @@ export function buildInsights(
       id: 'generator-share',
       severity: 'attention',
       title: 'Uso significativo do gerador',
-      value: `${fmtNum(generatorShare * 100)}% da carga (${fmtNum(results.generatorEnergy, 0)} kWh)`,
+      value: `${fmtNum(generatorShare * 100)}% da carga (${fmtNum(results.generatorEnergy, 0)} kWh/ano)`,
       suggestion: 'Aumente a capacidade FV ou de armazenamento.',
       magnitude: generatorShare,
     })
@@ -176,7 +176,7 @@ export function buildInsights(
       id: 'battery-potential',
       severity: 'info',
       title: 'Potencial para baterias',
-      value: `${fmtNum(results.curtailedEnergy, 0)} kWh curtailed (${fmtNum(results.curtailedPercent)}%)`,
+      value: `${fmtNum(results.curtailedEnergy, 0)} kWh/ano cortados (${fmtNum(results.curtailedPercent)}% da geração)`,
       suggestion: 'Instale baterias para aproveitar o excedente solar.',
       magnitude: results.curtailedPercent / 100,
     })
