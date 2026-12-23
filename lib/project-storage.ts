@@ -8,6 +8,7 @@ import {
   BatteryCatalogEntry,
 } from './grid-zero-types'
 import { legacyGdType } from './bill'
+import { fallbackWeekly } from './consumption'
 
 export interface Project {
   id: string
@@ -30,13 +31,8 @@ export function withDefaults(project: Project): Project {
   const legacy = project as Project & { consumption?: ConsumptionProfile & { weekly?: ConsumptionProfile['weekly'] }; generation?: GenerationData & { mode?: string } }
   const consumption = legacy.consumption
   const oldHourly = Array.from({ length: 24 }, (_, index) => Number(consumption?.hourlyProfile?.[index] ?? 0))
-  const weekly = consumption?.weekly ?? {
-    profiles: [{ id: 'default', name: 'Perfil padrão', hourly: oldHourly }],
-    dayAssignment: { 0: 'default', 1: 'default', 2: 'default', 3: 'default', 4: 'default', 5: 'default', 6: 'default' },
-    monthlyMode: (consumption?.monthlyProfile?.length ? 'kwh' : 'factor') as 'kwh' | 'factor',
-    monthlyFactor: Array(12).fill(1),
-    monthlyKwh: Array.from({ length: 12 }, (_, index) => Number(consumption?.monthlyProfile?.[index] ?? 0)),
-  }
+  // Sem perfis por dia da semana: kWh por mês só se os meses guardados diferem do perfil (item 6, C1).
+  const weekly = consumption?.weekly ?? fallbackWeekly({ ...(consumption ?? {}), hourlyProfile: oldHourly } as ConsumptionProfile)
   const generation = legacy.generation
   return {
     ...project,

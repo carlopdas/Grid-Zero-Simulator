@@ -8,6 +8,10 @@ export interface WeeklyConsumption {
   monthlyMode: 'factor' | 'kwh'
   monthlyFactor: number[]
   monthlyKwh: number[]
+  /** Os kWh dos 12 meses foram informados (digitados, "Distribuir igual" ou meses medidos de projeto antigo).
+   * false: foram só copiados do perfil na troca para kWh. Sem o campo (projetos salvos antes do item 6),
+   * os kWh guardados valem como informados. */
+  monthlyKwhInformed?: boolean
 }
 
 export interface ConsumptionProfile {

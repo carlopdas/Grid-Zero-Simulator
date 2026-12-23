@@ -1,5 +1,6 @@
 import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types'
 import { resolveGenerator } from './generator'
+import { impliedFactorText, impliedMonthlyFactors } from './consumption'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
@@ -24,6 +25,17 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   if (tariff.currentMonthlyBill > 0 && (result?.economic?.savingsCapApplied ?? false)) add('savings-cap', 'tariff', `A trava cortou ${(result?.economic?.savingsCapCut ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês; indica erro nos dados.`, 'error', 'currentMonthlyBill')
   if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${result.gridChargeShortfallKwh.toFixed(1)} kWh para o alvo.`, 'warning', 'arbitrageDailyLimit')
   if (consumption.weekly?.monthlyMode === 'kwh' && consumption.weekly.monthlyKwh.some((value) => value === 0)) add('zero-month-consumption', 'consumption', 'Há mês com consumo zero no modo kWh.', 'warning', 'monthlyKwh')
+  // Item 6 (C1): no modo kWh, o total de cada mês vem da aba 12 meses e os kW horários só dão a forma da curva.
+  // Sem campo: os campos dos 12 meses ficam numa aba interna que não está montada; o botão abre a aba Consumo.
+  if (consumption.weekly?.monthlyMode === 'kwh') {
+    const year = tariff.referenceYear ?? new Date().getFullYear()
+    const factors = impliedMonthlyFactors(consumption.weekly, year)
+    const known = factors.filter((value): value is number => value !== null)
+    const scale = impliedFactorText(consumption.weekly, year)
+    if (scale && known.some((value) => Math.abs(value - 1) > 0.05)) add('monthly-kwh-fixes-total', 'consumption', `Os kWh da aba 12 meses fixam o consumo de cada mês: os kW horários só dão a forma da curva (os perfis são multiplicados ${scale}, conforme o mês). Para a energia seguir os kW horários, use Fator.`, 'info')
+    const lost = factors.map((value, month) => value === null ? Math.max(0, consumption.weekly!.monthlyKwh[month] ?? 0) : 0).reduce((a, b) => a + b, 0)
+    if (lost > 0) add('monthly-kwh-without-profile', 'consumption', `Há kWh informados em meses sem nenhum perfil de carga (${lost.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh/ano): sem perfil, esse consumo não entra na simulação.`, 'warning')
+  }
   if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings - 0.01) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
   if (battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
   // Injeção na rede (item 5).
