@@ -73,7 +73,9 @@ export function ReportGenerator({
       economico: tariff.enabled ? {
         economiaMensal: results.economic.monthlySavings,
         economiaAnual: results.economic.annualSavings,
-        peakShaving: results.economic.peakShavingSavings
+        peakShaving: results.economic.peakShavingSavings,
+        dieselMensal: results.economic.generatorFuelCostMonthly ?? 0,
+        dieselLitrosAno: results.generatorFuelLiters ?? 0
       } : null,
       dimensionamento: results.sizing
     }
@@ -328,7 +330,7 @@ export function ReportGenerator({
         )}
 
         <section className="mt-4 grid gap-4 md:grid-cols-2 print:break-before-page" aria-label="Resumo de melhorias e otimizações">
-          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><p>Redução estimada da fatura: R$ {Number.isFinite(results.economic.monthlySavings) ? results.economic.monthlySavings.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}/mês.</p><p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${results.selfConsumptionPercent.toFixed(1)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh` : '—'}.</p></CardContent></Card>
+          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><p>Redução estimada da fatura: R$ {Number.isFinite(results.economic.monthlySavings) ? (results.economic.monthlySavings + (results.economic.generatorFuelCostMonthly ?? 0)).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}/mês.</p>{(results.economic.generatorFuelCostMonthly ?? 0) > 0 && <p>Diesel do gerador: R$ {(results.economic.generatorFuelCostMonthly ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/mês ({(results.generatorFuelLiters ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} L/ano), já descontado da economia.</p>}<p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${results.selfConsumptionPercent.toFixed(1)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh` : '—'}.</p></CardContent></Card>
           <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que pode ser otimizado</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><ul className="list-disc space-y-1 pl-5">{optimizationWarnings.map((warning) => <li key={warning.id}>{warning.message}</li>)}{insights.map((insight) => <li key={`insight-${insight.id}`}><span className="font-medium text-foreground">{insight.title}:</span> {insight.value}</li>)}{optimizationWarnings.length === 0 && insights.length === 0 && <li>Não foram identificados avisos com os dados atuais.</li>}</ul></CardContent></Card>
         </section>
 
