@@ -569,6 +569,8 @@ export function GridZeroDashboard() {
               <InsightsPanel 
                 results={results} 
                 batteryEnabled={battery.enabled && analysisMode === 'pv-bess'}
+                tariff={tariff}
+                battery={battery}
               />
             </motion.div>
           </TabsContent>

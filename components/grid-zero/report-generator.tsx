@@ -11,6 +11,7 @@ import {
   TariffConfig,
   AnalysisMode 
 } from "@/lib/grid-zero-types"
+import { buildInsights } from "@/lib/insights"
 import { FileText, Download, Printer, CheckCircle2 } from "lucide-react"
 
 interface ReportGeneratorProps {
@@ -91,6 +92,9 @@ export function ReportGenerator({
     'pv-only': 'Somente Fotovoltaico',
     'pv-bess': 'Fotovoltaico + BESS'
   }
+
+  const optimizationWarnings = (results.warnings ?? []).filter((warning) => warning.id !== 'bill-divergence')
+  const insights = buildInsights(results, tariff, battery, battery.enabled && analysisMode === 'pv-bess')
 
   return (
     <div className="space-y-6">
@@ -325,7 +329,7 @@ export function ReportGenerator({
 
         <section className="mt-4 grid gap-4 md:grid-cols-2 print:break-before-page" aria-label="Resumo de melhorias e otimizações">
           <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><p>Redução estimada da fatura: R$ {Number.isFinite(results.economic.monthlySavings) ? results.economic.monthlySavings.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}/mês.</p><p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${results.selfConsumptionPercent.toFixed(1)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh` : '—'}.</p></CardContent></Card>
-          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que pode ser otimizado</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><ul className="list-disc pl-5">{(results.warnings ?? []).length ? results.warnings?.map((warning) => <li key={warning.id}>{warning.message}</li>) : <li>Não foram identificados avisos com os dados atuais.</li>}</ul></CardContent></Card>
+          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que pode ser otimizado</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><ul className="list-disc space-y-1 pl-5">{optimizationWarnings.map((warning) => <li key={warning.id}>{warning.message}</li>)}{insights.map((insight) => <li key={`insight-${insight.id}`}><span className="font-medium text-foreground">{insight.title}:</span> {insight.value}</li>)}{optimizationWarnings.length === 0 && insights.length === 0 && <li>Não foram identificados avisos com os dados atuais.</li>}</ul></CardContent></Card>
         </section>
 
         {/* Footer */}
