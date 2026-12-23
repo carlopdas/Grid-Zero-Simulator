@@ -337,7 +337,7 @@ export interface MonthAgg {
   generatorKwh: number; generatorFuelLiters: number; generatorFuelCost: number
   savings: number // billSavings − generatorFuelCost
 }
-export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number }
+export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number; dischargedKwh?: number }
 export interface YearResult extends SimulationResults { days: DayResult[]; months: MonthAgg[]; selectedDay: DayResult; warnings: SimWarning[]; cyclesPerDay: number; chargeInputKwh: number; gridChargeShortfallKwh: number; scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } }
 
 export interface SimulationResults {
