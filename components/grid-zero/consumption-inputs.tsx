@@ -14,61 +14,21 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ConsumptionProfile, LoadProfileDef, MONTH_NAMES, RESIDENTIAL_PROFILE, COMMERCIAL_PROFILE, INDUSTRIAL_PROFILE, Weekday } from "@/lib/grid-zero-types"
 import { SimulationResults, WeeklyConsumption } from "@/lib/grid-zero-types"
+import { consumptionTotals, fallbackWeekly, impliedFactorText, switchMonthlyMode } from "@/lib/consumption"
 import { Upload, Zap, Copy, Plus, Trash2, Pencil, Info } from "lucide-react"
 
 interface ConsumptionInputsProps {
   consumption: ConsumptionProfile
   onChange: (consumption: ConsumptionProfile) => void
   results?: SimulationResults
+  /** Ano de referência da tarifa: o mesmo que a simulação usa. */
+  referenceYear?: number
 }
 
 const DAYS: { day: Weekday; label: string }[] = [
   { day: 1, label: 'Seg' }, { day: 2, label: 'Ter' }, { day: 3, label: 'Qua' }, { day: 4, label: 'Qui' },
   { day: 5, label: 'Sex' }, { day: 6, label: 'Sáb' }, { day: 0, label: 'Dom' },
 ]
-
-function fallbackWeekly(consumption: ConsumptionProfile): WeeklyConsumption {
-  const profile: LoadProfileDef = { id: 'default', name: 'Perfil padrão', hourly: Array.from({ length: 24 }, (_, hour) => Number(consumption.hourlyProfile?.[hour] ?? 0)) }
-  return consumption.weekly ?? {
-    profiles: [profile],
-    dayAssignment: { 0: 'default', 1: 'default', 2: 'default', 3: 'default', 4: 'default', 5: 'default', 6: 'default' },
-    monthlyMode: consumption.monthlyProfile?.length ? 'kwh' : 'factor',
-    monthlyFactor: Array(12).fill(1),
-    monthlyKwh: Array.from({ length: 12 }, (_, month) => Number(consumption.monthlyProfile?.[month] ?? 0)),
-  }
-}
-
-function deriveTotals(weekly: WeeklyConsumption, consumption: ConsumptionProfile) {
-  const year = new Date().getFullYear()
-  const monthTotals = MONTH_NAMES.map((_, month) => {
-    const dayCount = new Date(year, month + 1, 0).getDate()
-    let baseMonth = 0
-    for (let date = 1; date <= dayCount; date++) {
-      const weekday = new Date(year, month, date).getDay() as Weekday
-      const id = weekly.dayAssignment[weekday]
-      const profile = id ? weekly.profiles.find((entry) => entry.id === id) : undefined
-      baseMonth += profile?.hourly.reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0) ?? 0
-    }
-    if (weekly.monthlyMode === 'kwh') return Math.max(0, Number(weekly.monthlyKwh[month] ?? 0))
-    return baseMonth * Math.max(0, Number(weekly.monthlyFactor[month] ?? 1))
-  })
-  const annual = monthTotals.reduce((sum, value) => sum + value, 0)
-  const typicalWeek = DAYS.reduce((sum, entry) => {
-    const id = weekly.dayAssignment[entry.day]
-    const profile = id ? weekly.profiles.find((item) => item.id === id) : undefined
-    return sum + (profile?.hourly.reduce((total, value) => total + Math.max(0, Number(value) || 0), 0) ?? 0)
-  }, 0) * (weekly.monthlyMode === 'factor' ? weekly.monthlyFactor.reduce((sum, value) => sum + value, 0) / 12 : 1)
-  const daysInYear = new Date(year, 1, 29).getMonth() === 1 ? 366 : 365
-  return {
-    monthTotals,
-    annual,
-    daily: annual / daysInYear,
-    typicalWeek,
-    monthlyConsumption: annual / 12,
-    weeklyConsumption: annual / daysInYear * 7,
-    consumption: { ...consumption, weekly, hourlyProfile: weekly.profiles[0]?.hourly ?? consumption.hourlyProfile, dailyConsumption: annual / daysInYear, weeklyConsumption: annual / daysInYear * 7, monthlyConsumption: annual / 12, annualConsumption: annual, monthlyProfile: monthTotals },
-  }
-}
 
 function normalizeDecimal(value: unknown): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0
@@ -77,7 +37,8 @@ function normalizeDecimal(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-export function ConsumptionInputs({ consumption, onChange, results }: ConsumptionInputsProps) {
+export function ConsumptionInputs({ consumption, onChange, results, referenceYear }: ConsumptionInputsProps) {
+  const year = referenceYear ?? new Date().getFullYear()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [activeWeekday, setActiveWeekday] = useState<Weekday>(1)
   const [selectedMonth, setSelectedMonth] = useState(0)
@@ -89,13 +50,15 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
   const weekly = fallbackWeekly(consumption)
   const selectedId = weekly.dayAssignment[activeWeekday]
   const activeProfile = weekly.profiles.find((entry) => entry.id === selectedId) ?? weekly.profiles[0]
-  const totals = deriveTotals(weekly, consumption)
+  const totals = consumptionTotals(weekly, consumption, year)
   const annualTotal = results?.totalConsumed ?? totals.annual
-  const averageDaily = annualTotal / Math.max(1, results?.days?.length ?? (new Date(new Date().getFullYear(), 1, 29).getMonth() === 1 ? 366 : 365))
+  const averageDaily = annualTotal / Math.max(1, results?.days?.length ?? (new Date(year, 1, 29).getMonth() === 1 ? 366 : 365))
   const selectedMonthTotal = results?.months?.find((month) => month.month === selectedMonth)?.load ?? totals.monthTotals[selectedMonth]
   const maxMonth = Math.max(1, ...totals.monthTotals)
+  // Modo kWh: o total de cada mês vem da aba 12 meses e os kW horários só dão a forma da curva (item 6, C1).
+  const impliedRange = impliedFactorText(weekly, year)
 
-  const updateWeekly = (next: WeeklyConsumption) => onChange(deriveTotals(next, consumption).consumption)
+  const updateWeekly = (next: WeeklyConsumption) => onChange(consumptionTotals(next, consumption, year).consumption)
   const updateProfile = (hour: number, value: number) => {
     if (!activeProfile) return
     updateWeekly({ ...weekly, profiles: weekly.profiles.map((profile) => profile.id === activeProfile.id ? { ...profile, hourly: profile.hourly.map((item, index) => index === hour ? Math.max(0, value) : item) } : profile) })
@@ -168,11 +131,11 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
 
   const updateMonth = (month: number, value: number) => {
     const next = { ...weekly, monthlyKwh: [...weekly.monthlyKwh], monthlyFactor: [...weekly.monthlyFactor] }
-    if (next.monthlyMode === 'kwh') next.monthlyKwh[month] = Math.max(0, value)
+    if (next.monthlyMode === 'kwh') { next.monthlyKwh[month] = Math.max(0, value); next.monthlyKwhInformed = true }
     else next.monthlyFactor[month] = Math.max(0, value)
     updateWeekly(next)
   }
-  const distributeEqual = () => updateWeekly({ ...weekly, monthlyMode: 'kwh', monthlyKwh: Array(12).fill(totals.annual / 12) })
+  const distributeEqual = () => updateWeekly({ ...weekly, monthlyMode: 'kwh', monthlyKwh: Array(12).fill(totals.annual / 12), monthlyKwhInformed: true })
 
   return <Card className="glass-card section-blue animate-fade-in-up">
     <CardHeader className="pb-4"><CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground"><div className="flex size-8 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-900/30"><Zap className="size-4 text-blue-600 dark:text-blue-400" /></div>Dados de consumo</CardTitle><CardDescription>Perfis de carga por dia da semana e consumo mensal.</CardDescription></CardHeader>
@@ -186,7 +149,7 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
               const profile = id ? weekly.profiles.find((entry) => entry.id === id) : undefined
               const dailyTotal = profile?.hourly.reduce((sum, value) => sum + value, 0) ?? 0
               return <div key={day} className={`rounded-xl border p-3 ${activeWeekday === day ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
-                <Button type="button" variant="ghost" aria-pressed={activeWeekday === day} onClick={() => setActiveWeekday(day)} className="h-8 px-2 font-semibold">{label} · {dailyTotal.toFixed(1)} kWh</Button>
+                <Button type="button" variant="ghost" aria-pressed={activeWeekday === day} onClick={() => setActiveWeekday(day)} title="kWh do perfil neste dia, antes do fator ou dos kWh do mês" className="h-8 px-2 font-semibold">{label} · {dailyTotal.toFixed(1)} kWh</Button>
                 <Label htmlFor={`profile-day-${day}`} className="sr-only">Perfil de carga de {label}</Label>
                 <Select value={id ?? 'off'} onValueChange={(value) => { setActiveWeekday(day); updateWeekly({ ...weekly, dayAssignment: { ...weekly.dayAssignment, [day]: value === 'off' ? null : value } }) }}>
                   <SelectTrigger id={`profile-day-${day}`} className="h-9"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{weekly.profiles.map((profileItem) => <SelectItem key={profileItem.id} value={profileItem.id}>{profileItem.name}</SelectItem>)}<SelectItem value="off">Não opera</SelectItem></SelectGroup></SelectContent>
@@ -204,6 +167,7 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
             <Button type="button" variant="outline" size="sm" disabled={!activeProfile || Object.values(weekly.dayAssignment).includes(activeProfile.id)} onClick={deleteProfile}><Trash2 data-icon="inline-start" />Excluir</Button>
             <Popover><PopoverTrigger asChild><Button type="button" variant="outline" size="sm" disabled={!activeProfile}><Copy data-icon="inline-start" />Copiar para…</Button></PopoverTrigger><PopoverContent className="w-52"><div className="flex flex-col gap-2"><p className="text-sm font-medium">Dias de destino</p>{DAYS.map(({ day, label }) => <label key={day} className="flex items-center gap-2 text-sm"><Checkbox checked={copyDays.includes(day)} onCheckedChange={(checked) => setCopyDays((current) => checked ? [...current, day] : current.filter((item) => item !== day))} />{label}</label>)}<Button size="sm" onClick={copyToSelectedDays}>Aplicar</Button></div></PopoverContent></Popover>
           </div>
+          {weekly.monthlyMode === 'kwh' && <p className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"><Info className="mt-0.5 size-4 shrink-0" />O consumo de cada mês está fixado em kWh na aba 12 meses: mudar os kW horários muda só a forma da curva, não a energia{impliedRange ? ` (os perfis são multiplicados ${impliedRange}, conforme o mês)` : ''}. Para a energia seguir os kW horários, escolha Fator na aba 12 meses.</p>}
           {renaming && <div className="flex gap-2"><Label htmlFor="rename-profile" className="sr-only">Nome do perfil</Label><Input id="rename-profile" value={profileName} onChange={(event) => setProfileName(event.target.value)} /><Button type="button" onClick={renameProfile}>Salvar nome</Button></div>}
           <div className="grid gap-5 lg:grid-cols-[1fr_1fr]">
             <div className="flex flex-col gap-3">
@@ -216,10 +180,10 @@ export function ConsumptionInputs({ consumption, onChange, results }: Consumptio
           </div>
         </TabsContent>
         <TabsContent value="months" className="flex flex-col gap-4 pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><ToggleGroup type="single" value={weekly.monthlyMode} onValueChange={(value) => value && updateWeekly({ ...weekly, monthlyMode: value as 'factor' | 'kwh' })} aria-label="Modo de distribuição mensal"><ToggleGroupItem value="factor" aria-pressed={weekly.monthlyMode === 'factor'}>Fator</ToggleGroupItem><ToggleGroupItem value="kwh" aria-pressed={weekly.monthlyMode === 'kwh'}>kWh</ToggleGroupItem></ToggleGroup><Button type="button" variant="outline" size="sm" onClick={distributeEqual}>Distribuir igual</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><ToggleGroup type="single" value={weekly.monthlyMode} onValueChange={(value) => value && updateWeekly(switchMonthlyMode(weekly, value as 'factor' | 'kwh', year))} aria-label="Modo de distribuição mensal"><ToggleGroupItem value="factor" aria-pressed={weekly.monthlyMode === 'factor'}>Fator</ToggleGroupItem><ToggleGroupItem value="kwh" aria-pressed={weekly.monthlyMode === 'kwh'}>kWh</ToggleGroupItem></ToggleGroup><Button type="button" variant="outline" size="sm" onClick={distributeEqual}>Distribuir igual</Button></div>
           <div className="flex flex-col gap-3">{MONTH_NAMES.map((month, index) => <div key={month} className="grid items-center gap-3 sm:grid-cols-[120px_1fr_140px]">
             <Label htmlFor={`monthly-consumption-${index}`}>{month}</Label><div className="h-3 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (totals.monthTotals[index] / maxMonth) * 100)}%` }} /></div><Input id={`monthly-consumption-${index}`} type="number" min={0} step="0.1" value={weekly.monthlyMode === 'kwh' ? weekly.monthlyKwh[index] ?? 0 : weekly.monthlyFactor[index] ?? 1} onChange={(event) => updateMonth(index, normalizeDecimal(event.target.value))} /></div>)}</div>
-          {weekly.monthlyMode === 'kwh' && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Info className="size-4" />A distribuição horária é escalada ao total mensal informado; o fator implícito usa a soma dos perfis semanais.</p>}
+          <p className="flex items-center gap-2 text-sm text-muted-foreground"><Info className="size-4" />{weekly.monthlyMode === 'kwh' ? 'Os kWh de cada mês fixam o consumo; os kW horários só dão a forma da curva. Ao passar para kWh, voltam os 12 kWh guardados da última vez em kWh; se nenhum mês foi informado, cada mês recebe o total que o Fator dava.' : 'Fator: o consumo de cada mês é o dos perfis horários vezes o fator (1 = como no perfil).'}</p>
         </TabsContent>
       </Tabs>
       <div className="grid grid-cols-2 gap-3 rounded-xl bg-secondary p-4 sm:grid-cols-4">
