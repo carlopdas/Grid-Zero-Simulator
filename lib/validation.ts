@@ -1,4 +1,5 @@
 import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types'
+import { resolveGenerator } from './generator'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
@@ -23,8 +24,17 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   if (tariff.currentMonthlyBill > 0 && (result?.economic?.savingsCapApplied ?? false)) add('savings-cap', 'tariff', `A trava cortou ${(result?.economic?.savingsCapCut ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês; indica erro nos dados.`, 'error', 'currentMonthlyBill')
   if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${result.gridChargeShortfallKwh.toFixed(1)} kWh para o alvo.`, 'warning', 'arbitrageDailyLimit')
   if (consumption.weekly?.monthlyMode === 'kwh' && consumption.weekly.monthlyKwh.some((value) => value === 0)) add('zero-month-consumption', 'consumption', 'Há mês com consumo zero no modo kWh.', 'warning', 'monthlyKwh')
-  if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
+  if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings - 0.01) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
   if (battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
+  const generator = resolveGenerator(inputs.generator)
+  if (generator.enabled && inputs.analysisMode !== 'load-only' && generator.nominalPower > 0) {
+    const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    if (generator.dispatchMode === 'peak' && !tariff.enabled) add('generator-peak-without-tariff', 'battery', 'Gerador no modo "só no horário de ponta" com a tarifa desligada: sem ponta, ele não liga.', 'info', 'dispatchMode')
+    if (generator.fuelPricePerLiter <= 0 || (generator.fuelInterceptLPerHKw <= 0 && generator.fuelSlopeLPerKwh <= 0)) add('generator-no-fuel-price', 'battery', 'Sem preço do diesel ou sem curva de consumo, a economia não desconta o combustível do gerador.', 'warning', 'fuelPricePerLiter')
+    // Comparação com a mesma simulação sem o gerador (energia, demanda e trava), feita no motor.
+    const net = result?.generatorNetSavings
+    if (net !== undefined && net < -0.01) add('generator-uneconomic', 'battery', `O gerador reduz a economia em ${brl(-net)}/ano: o diesel custa mais do que ele evita na fatura.`, 'warning', 'dispatchMode')
+  }
   if (result?.days?.some((day) => day.stable === false)) add('unstable-soc', 'battery', 'O SOC inicial não estabilizou após as iterações previstas.', 'warning', 'socMode')
   return warnings
 }
