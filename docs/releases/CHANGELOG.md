@@ -1,5 +1,47 @@
 # Histórico de alterações (versão de teste)
 
+## Item 4 do plano: fluxo de caixa único (23/12/2026)
+
+- `lib/finance.ts`: um fluxo só (`buildCashFlow`, montado por cenário em `buildScenarioFinance`), com
+  reajuste da tarifa na economia (C4), inflação geral na manutenção e nas trocas da bateria e do inversor,
+  e valor residual do banco em serviço no fim (depreciação linear sobre o preço pago por ele). Modelo em `docs/engineering/modelo-financeiro.md`. Os
+  padrões que a tela mostra (juros 8%, 25 anos, reajuste 3%, IPCA 4%, vida máxima da bateria 12 anos,
+  inversor no ano 12 a 10% do investimento total informado, o mesmo valor nos dois cenários) passam a ser
+  os mesmos do cálculo (`FINANCE_DEFAULTS`). A TIR só aparece quando a conta converge.
+- Ciclos pela energia (C3): kWh descarregados ÷ capacidade útil, no fluxo, no motor (`cyclesPerDay`),
+  na aba Bateria e no painel de observações. Antes o fluxo estimava os ciclos pelos R$ economizados, e
+  os ciclos/dia do motor usavam a capacidade nominal. Cada cenário passa a trazer os kWh descarregados
+  (`dischargedKwh`), e a aba Bateria usa os do cenário com bateria.
+- Troca da bateria: "Por ciclos" troca pelos ciclos garantidos, limitado à vida máxima (o campo de
+  intervalo da análise de investimento, que nesse modo se chama "Vida máxima da bateria"); "Intervalo
+  fixo" troca pelo intervalo. Vida de pelo menos 1 ano. A k-ésima troca cai no fim do ano em que a vida
+  acumulada se completa (arredondado para cima), mais de uma no período e nenhuma no último ano. A aba
+  Bateria mostra a mesma vida do fluxo; a análise de investimento mostra também os anos de troca e o
+  valor residual.
+- Ganho negativo da bateria entra negativo (A6): saíram os cortes em zero do painel e das duas telas. A
+  comparação de cenários diz quanto a bateria reduz a economia quando é o caso.
+- Investimento do "Só FV" (A7): o mesmo nas duas telas, sem o banco de baterias quando a bateria está
+  ligada (antes a análise de investimento não descontava nada no modo "Só FV"). A comparação de
+  cenários mostra o investimento de cada cenário.
+- Telas: a análise de investimento e a comparação de cenários só leem o fluxo; a tabela, o gráfico e os
+  cartões batem. A análise mostra o cenário em uso, a linha da troca da bateria e do valor residual, ROI
+  negativo com o sinal e "Economia total" como a soma da coluna Economia.
+- Testes: C3 e C4 deixaram de ser `todo` e foram para `tests/cash-flow.test.ts`, com A6, A7, a tarifa em
+  dobro (com e sem arbitragem), indicadores contra a tabela em oito cenários, o cenário `b` ano a ano
+  contra uma conta escrita à parte, o custo padrão do inversor, o modo "Sem sistema" e vidas extremas.
+  200 testes, 171 aprovados, 24 pulados, 5 `todo`, 0 falhas. `next build` sem erro.
+- Regressão: mudou só `cyclesPerDay`, que passou a usar a capacidade útil (234 de 260 kWh), nos nove
+  cenários com bateria (por exemplo `b` de 0,277 para 0,307 e `c2` de 0,455 para 0,506). Nenhum kWh nem
+  R$ da simulação mudou.
+- Efeito no fluxo, com o investimento da auditoria da Etapa 1 (R$ 840 mil, manutenção R$ 8.400/ano, 8%,
+  25 anos, reajuste 3%, IPCA 4%): no padrão (`c2`), os cartões mostravam VPL de R$ 905,0 mil e TIR de
+  20,62%, e a tabela, R$ 1.470,6 mil e 23,96%; o fluxo único dá R$ 1.382,0 mil e 23,53%, payback de 4,2
+  anos (5,3 descontado), 184,6 ciclos por ano (os cartões estimavam 462), trocas da bateria nos anos 12 e
+  24 e valor residual de R$ 881,1 mil no ano 25 (o preço pago pelo banco no ano 24 × os 11/12 da vida que
+  faltam). A diferença para a tabela antiga junta a inflação nas trocas e no residual, a degradação dos
+  módulos no 1º ano, a troca do ano 24 (que a tabela pulava) e a saúde da bateria pelos ciclos, no lugar
+  dos 2% ao ano fixos da tabela.
+
 ## Item 3 do plano: gerador a diesel (23/12/2026)
 
 - Novo `lib/generator.ts` e modelo em `docs/engineering/modelo-gerador.md`: regra de acionamento (só no horário
