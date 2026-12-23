@@ -27,6 +27,14 @@ describe('finanças', () => {
       near(calculateNPV(irr, flows), 0, 1e-4)
     }
   })
+  test('TIR muito negativa (só o último ano positivo): a raiz existe e zera o VPL na escala dos termos descontados', () => {
+    // Forma do cenário d2 com investimento: prejuízo todo ano e só o valor residual positivo no ano 25.
+    const flows = [-900000, ...Array.from({ length: 24 }, (_, i) => -180000 * 1.045 ** i), 375683]
+    const irr = calculateIRR(flows)
+    assert.ok(irr !== null && irr < -0.5, `TIR ${irr}`)
+    const scale = flows.reduce((s, v, t) => s + Math.abs(v) / (1 + irr) ** t, 0)
+    near(calculateNPV(irr, flows) / scale, 0, 1e-9)
+  })
   test('sem troca de sinal não há TIR', () => {
     assert.equal(calculateIRR([100, 200]), null)
     assert.equal(calculateIRR([-100, -200]), null)
@@ -38,8 +46,9 @@ describe('finanças', () => {
   })
   test('fluxo só FV: degradação de 2% no 1º ano e 0,5% ao ano depois', () => {
     const inp = makeInputs()
-    const investment: InvestmentConfig = { totalInvestment: 600000, annualMaintenanceCost: 5000, annualInterestRate: 10, systemLifespan: 25, tariffInflation: 0 }
-    const cf = buildCashFlow({ moduleSavings: 100000, batterySavings: 0, investment, battery: inp.battery, generation: inp.generation, lifespan: 25, bessActive: false })
+    // Sem reajuste, sem inflação e sem troca de inversor, para isolar a degradação dos módulos.
+    const investment: InvestmentConfig = { totalInvestment: 600000, annualMaintenanceCost: 5000, annualInterestRate: 10, systemLifespan: 25, tariffInflation: 0, generalInflation: 0, inverterReplacementYear: 0 }
+    const cf = buildCashFlow({ moduleSavings: 100000, batterySavings: 0, investment, battery: inp.battery, generation: inp.generation, bessActive: false })
     assert.equal(cf.flows.length, 26)
     near(cf.flows[0], -600000)
     near(cf.flows[1], 100000 * 0.98 - 5000)
