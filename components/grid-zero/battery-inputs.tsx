@@ -7,6 +7,8 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BatteryCatalogEntry, BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
+import type { BatteryLife } from "@/lib/finance"
+import { fmtNum } from "@/lib/format"
 import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp, RotateCcw, ChevronsUpDown, CheckIcon, Link2 } from "lucide-react"
 import { BATTERY_CATALOG, readCustomBatteries, saveCustomBattery } from "@/lib/battery-catalog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -22,10 +24,11 @@ interface BatteryInputsProps {
   onChange: (battery: BatteryConfig) => void
   initialSocCalculated?: number
   socIterations?: number
-  annualDischargeKwh?: number
+  /** Vida da bateria calculada pelo fluxo de caixa (lib/finance.ts): a mesma troca que entra na análise de investimento. */
+  life?: BatteryLife
 }
 
-export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, annualDischargeKwh = 0 }: BatteryInputsProps) {
+export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, life }: BatteryInputsProps) {
   const minimumEffectiveSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
   const totalCapacity = battery.capacity * (battery.quantity ?? 1)
   const usefulEnergy = totalCapacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)
@@ -445,7 +448,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
               <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: Number(event.target.value) })} /></div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3"><Label>Modo de troca</Label><ToggleGroup type="single" value={battery.replacementMode ?? 'cycles'} onValueChange={(value) => value && onChange({ ...battery, replacementMode: value as 'cycles' | 'fixed' })} aria-label="Modo de troca da bateria"><ToggleGroupItem value="cycles" aria-pressed={(battery.replacementMode ?? 'cycles') === 'cycles'}>Por ciclos</ToggleGroupItem><ToggleGroupItem value="fixed" aria-pressed={battery.replacementMode === 'fixed'}>Intervalo fixo</ToggleGroupItem></ToggleGroup></div>
-            <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {usefulEnergy > 0 ? (annualDischargeKwh / usefulEnergy).toFixed(1) : '—'} · perda: {usefulEnergy > 0 ? (((100 - (battery.endOfLifeCapacity ?? 70)) / (battery.warrantedCycles ?? 6000)) * (annualDischargeKwh / usefulEnergy)).toFixed(2) : '—'}%/ano · troca: {battery.replacementMode === 'fixed' ? 'intervalo configurável' : usefulEnergy > 0 && annualDischargeKwh > 0 ? `${Math.ceil((battery.warrantedCycles ?? 6000) / (annualDischargeKwh / usefulEnergy))}º ano` : '—'}</div>
+            <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {life && usefulEnergy > 0 ? fmtNum(life.cyclesPerYear, 1) : '—'} · perda: {life && usefulEnergy > 0 ? fmtNum(life.lossPercentPerYear, 2) : '—'}%/ano · vida: {life ? `${fmtNum(life.lifeYears, 1)} anos (${life.limitedBy === 'cycles' ? 'pelos ciclos garantidos' : life.limitedBy === 'fixed' ? 'intervalo fixo, na aba Econômico' : 'pela vida máxima, na aba Econômico'})` : '—'}. Os anos de troca e o valor residual estão na análise de investimento.</div>
           </section>
 
           {/* Arbitrage Section */}
