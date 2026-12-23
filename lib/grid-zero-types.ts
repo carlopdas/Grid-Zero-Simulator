@@ -152,6 +152,9 @@ export interface GeneratorConfig {
 }
 
 export type GDType = 'GD1' | 'GD2' | 'GD3'
+// Operação com a rede (item 5): Grid Zero não injeta (a sobra é cortada); com injeção, a sobra vira crédito
+// no Sistema de Compensação (Lei 14.300/2022).
+export type GridMode = 'zero-export' | 'net-metering'
 
 export interface TariffConfig {
   enabled: boolean
@@ -174,9 +177,13 @@ export interface TariffConfig {
   pisPercent?: number
   cofinsPercent?: number
   // Lei 14.300/2022
+  gridMode?: GridMode // padrão 'zero-export'
   gdType: GDType
   accessRequestDate?: string // ISO date string
-  compensationFactor: number // Calculated based on GD type and year
+  compensationFactor?: number // não é mais usado (item 5): o Fio B sai de fioBSharePercent ou da tabela da Lei 14.300
+  fioBSharePercent?: number | null // % da TUSD Fio B paga sobre a energia compensada; vazio = tabela da lei pelo tipo de GD e ano
+  tePeak?: number // TE ponta (R$/kWh), para usar crédito de um posto no outro (art. 12, § 3º)
+  teOffPeak?: number // TE fora ponta (R$/kWh)
   businessDaysMode?: 'calendar' | 'fixed'
   businessDaysPerMonth?: number
   referenceYear?: number
@@ -184,19 +191,11 @@ export interface TariffConfig {
   includeMovableHolidays?: boolean
   cipMonthly?: number
   otherFixedMonthly?: number
-  fioBRate?: number
+  fioBRate?: number // TUSD Fio B fora ponta (R$/kWh)
+  fioBRatePeak?: number // TUSD Fio B ponta (R$/kWh); vazio = a de fora ponta
   demandTolerancePercent?: number
   demandOverrunMultiplier?: number
   billReferenceMonth?: number | null
-}
-
-// Lei 14.300/2022 - Percentuais de desconto sobre TUSD
-export const GD_COMPENSATION_TABLE = {
-  GD1: { 2023: 0, 2024: 0, 2025: 0, 2026: 0, 2027: 0, 2028: 0, 2029: 0, 2030: 0, 2031: 0 },
-  GD2: { 2023: 4.1, 2024: 8.1, 2025: 12.2, 2026: 16.2, 2027: 20.3, 2028: 24.3, 2029: 27.0, 2030: 27.0, 2031: 27.0 },
-  GD3: { 2023: 4.1, 2024: 8.1, 2025: 12.2, 2026: 16.2, 2027: 20.3, 2028: 24.3, 2029: 27.0, 2030: 27.0, 2031: 27.0 },
-  // Special case: GD3 with remote self-consumption > 500kW or shared generation > 25% credit
-  GD3_SPECIAL: { 2023: 29.3, 2024: 29.3, 2025: 29.3, 2026: 29.3, 2027: 29.3, 2028: 29.3, 2029: 29.3, 2030: 29.3, 2031: 29.3 }
 }
 
 export type AnalysisMode = 'load-only' | 'pv-only' | 'pv-bess'
@@ -297,6 +296,8 @@ export interface EconomicResults {
   gridEnergySaved: number
   generatorEnergySavings?: number // R$/mês de energia da rede que o gerador evitou (ajustado como as outras parcelas)
   generatorFuelCostMonthly?: number // R$/mês de diesel (o resultado anual tem generatorFuelCost, em R$/ano)
+  compensationSavings?: number // R$/mês de consumo abatido por créditos de energia injetada (ajustado como as outras parcelas)
+  fioBCostMonthly?: number // R$/mês de TUSD Fio B sobre a energia compensada (entra subtraindo)
 }
 
 export interface InvestmentConfig {
@@ -336,6 +337,11 @@ export interface MonthAgg {
   billSavings: number // fatura antes − fatura depois (já com a trava de economia)
   generatorKwh: number; generatorFuelLiters: number; generatorFuelCost: number
   savings: number // billSavings − generatorFuelCost
+  // Injeção e compensação (item 5); tudo zero em Grid Zero.
+  clippingLoss: number // kWh cortados pelo limite do inversor
+  exportPeak: number; exportOffPeak: number // kWh injetados na rede
+  compensatedPeak: number; compensatedOffPeak: number // kWh de consumo abatidos por créditos
+  creditBalanceKwh: number // saldo de créditos no fim do mês no ano típico (kWh, dois postos), com o saldo herdado de anos anteriores
 }
 export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number; dischargedKwh?: number }
 export interface YearResult extends SimulationResults { days: DayResult[]; months: MonthAgg[]; selectedDay: DayResult; warnings: SimWarning[]; cyclesPerDay: number; chargeInputKwh: number; gridChargeShortfallKwh: number; scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } }
@@ -351,7 +357,7 @@ export interface SimulationResults {
   hourlyData: HourlySimulationResult[]
   totalGenerated: number
   totalConsumed: number
-  clippingLoss: number
+  clippingLoss: number // kWh/ano cortados pelo limite do inversor (antes do despacho)
   solarDirectConsumption: number
   solarBatteryCharge: number
   gridBatteryCharge: number
@@ -371,10 +377,16 @@ export interface SimulationResults {
   generatorStarts?: number // partidas no ano
   generatorNetSavings?: number // R$/ano: economia com o gerador − economia sem ele, no mesmo modo de análise
   energyIndependence: number
-  potentialExport: number
+  potentialExport: number // sobra solar depois da bateria: cortada em Grid Zero, injetada com injeção
   effectivelyUsed: number
   gridImport: number
-  gridExport: number
+  gridExport: number // kWh/ano injetados na rede (zero em Grid Zero)
+  gridMode?: GridMode
+  compensatedEnergy?: number // kWh/ano de consumo abatidos por créditos
+  unusedCreditsKwh?: number // kWh/ano de créditos que sobram (vencem em 60 meses)
+  fioBCost?: number // R$/ano de TUSD Fio B sobre a energia compensada
+  crossPostoCreditKwh?: number // kWh/ano de consumo abatidos por crédito do outro posto tarifário
+  creditFromTe?: boolean // a passagem de crédito entre postos usou as TE informadas
   economic: EconomicResults
   sizing: SizingResults
 }

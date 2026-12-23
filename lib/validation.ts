@@ -26,6 +26,19 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   if (consumption.weekly?.monthlyMode === 'kwh' && consumption.weekly.monthlyKwh.some((value) => value === 0)) add('zero-month-consumption', 'consumption', 'Há mês com consumo zero no modo kWh.', 'warning', 'monthlyKwh')
   if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings - 0.01) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
   if (battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
+  // Injeção na rede (item 5).
+  if (tariff.gridMode === 'net-metering' && inputs.analysisMode !== 'load-only') {
+    const kwh = (value: number) => `${value.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh`
+    if (tariff.gdType !== 'GD1' && (tariff.fioBRate ?? 0) <= 0 && (tariff.fioBRatePeak ?? 0) <= 0) add('fio-b-missing', 'tariff', 'Com injeção e GD II ou III, informe a TUSD Fio B: sem ela, a energia compensada não paga o Fio B da Lei 14.300.', 'warning', 'fioBRate')
+    if (tariff.gdType === 'GD3') add('gd3-partial', 'tariff', 'GD III também paga 40% da TUSD Fio A e os encargos P&D, EE e TFSEE sobre a energia compensada, que não estão na conta.', 'info', 'gdType')
+    if (result?.creditFromTe === false && (result?.crossPostoCreditKwh ?? 0) > 0.01) add('credit-te-missing', 'tariff', `${kwh(result.crossPostoCreditKwh ?? 0)}/ano de consumo foram abatidos por crédito do outro posto sem as TE dos postos: da fora ponta para a ponta a conta usou a relação das tarifas totais, que dá menos crédito, e da ponta para a fora ponta, 1 para 1. Informe a TE ponta e fora ponta.`, 'info', 'tePeak')
+    const compensatedPeak = result?.months?.reduce((s, m) => s + m.compensatedPeak, 0) ?? 0
+    if (tariff.gdType !== 'GD1' && compensatedPeak > 0.01 && tariff.fioBRatePeak === undefined && (tariff.fioBRate ?? 0) > 0) add('fio-b-peak-missing', 'tariff', `${kwh(compensatedPeak)}/ano de consumo na ponta foram compensados com a TUSD Fio B de fora ponta, porque a de ponta está vazia. No A4 Verde a de ponta costuma ser bem maior: informe-a.`, 'info', 'fioBRatePeak')
+    if (tariff.gdType === 'GD1' && !tariff.accessRequestDate && tariff.fioBSharePercent == null) add('gd1-without-date', 'tariff', 'Com injeção, o tipo de GD está em GD I (sem Fio B até 2045) e não há data do pedido de acesso: GD I vale só para pedidos até 07/01/2023.', 'info', 'accessDate')
+    const year = tariff.referenceYear ?? new Date().getFullYear()
+    if (tariff.gdType === 'GD2' && tariff.fioBSharePercent == null && year < 2029 && (result?.fioBCost ?? 0) > 0) add('fio-b-rises', 'tariff', `O Fio B da GD II sobe a cada ano até 90% em 2028 e vai a 100% de 2029 em diante (premissa), mas o fluxo de caixa repete o percentual de ${year} em todos os anos: a economia dos anos seguintes fica um pouco maior do que a real.`, 'info', 'fioBSharePercent')
+    if ((result?.unusedCreditsKwh ?? 0) > 1) add('credits-unused', 'tariff', `Sobram ${kwh(result?.unusedCreditsKwh ?? 0)} de créditos por ano: eles vencem em 60 meses sem uso.`, 'info', 'gridMode')
+  }
   const generator = resolveGenerator(inputs.generator)
   if (generator.enabled && inputs.analysisMode !== 'load-only' && generator.nominalPower > 0) {
     const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

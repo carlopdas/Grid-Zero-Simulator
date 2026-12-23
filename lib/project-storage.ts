@@ -7,6 +7,7 @@ import {
   AnalysisMode,
   BatteryCatalogEntry,
 } from './grid-zero-types'
+import { legacyGdType } from './bill'
 
 export interface Project {
   id: string
@@ -67,6 +68,8 @@ export function withDefaults(project: Project): Project {
     },
     tariff: {
       ...project.tariff,
+      ...legacyGdType(project.tariff), // projetos de antes do item 5 (lib/bill.ts)
+      gridMode: project.tariff?.gridMode ?? 'zero-export',
       businessDaysMode: project.tariff?.businessDaysMode ?? 'calendar', businessDaysPerMonth: project.tariff?.businessDaysPerMonth ?? 21,
       referenceYear: project.tariff?.referenceYear ?? new Date().getFullYear(), holidays: project.tariff?.holidays ?? [],
       includeMovableHolidays: project.tariff?.includeMovableHolidays ?? false, cipMonthly: project.tariff?.cipMonthly ?? 0,
