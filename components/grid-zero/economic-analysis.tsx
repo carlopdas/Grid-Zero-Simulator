@@ -72,6 +72,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
   const currentBill = (results.scenarios?.none.annualBillAfter ?? economic.currentMonthlyBill * 12) / 12
   const newBill = (chosenScenario?.annualBillAfter ?? currentBill * 12) / 12
   
+  const hasCompensation = (economic.compensationSavings || 0) > 0 || (economic.fioBCostMonthly || 0) > 0
+  const compensationNet = (economic.compensationSavings || 0) - (economic.fioBCostMonthly || 0)
   // Component breakdown data for waterfall chart
   const componentData = [
     { 
@@ -104,6 +106,13 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
       value: economic.generatorEnergySavings || 0, 
       fill: 'var(--generator)',
       percent: economic.monthlySavings > 0 ? ((economic.generatorEnergySavings || 0) / economic.monthlySavings * 100) : 0
+    },
+    // Com injeção (item 5): consumo abatido pelos créditos, já descontado o Fio B, que entra na fatura.
+    { 
+      name: 'Créditos', 
+      value: compensationNet, 
+      fill: 'var(--chart-export)',
+      percent: economic.monthlySavings > 0 ? (compensationNet / economic.monthlySavings * 100) : 0
     },
   ].filter(d => d.value > 0)
   const waterfallData: { name: string; base: number; amount: number; fill: string }[] = [{ name: 'Atual', base: 0, amount: currentBill, fill: 'var(--chart-import)' }]
@@ -290,6 +299,19 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </div>
               )}
               
+              {hasCompensation && (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-sky-50 dark:bg-sky-900/20">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                    <span className="text-sm font-medium text-foreground">Créditos da injeção</span>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-foreground">R$ {compensationNet.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Consumo abatido R$ {(economic.compensationSavings || 0).toFixed(2)} − Fio B R$ {(economic.fioBCostMonthly || 0).toFixed(2)}</p>
+                  </div>
+                </div>
+              )}
+              
               <div className="flex items-center justify-between p-3 rounded-lg bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 border-2 border-green-200 dark:border-green-800">
                 <span className="text-sm font-bold text-foreground">TOTAL MENSAL</span>
                 <p className="text-xl font-bold text-green-600 dark:text-green-400">R$ {economic.monthlySavings.toFixed(2)}</p>
@@ -442,6 +464,16 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                     <span className="text-foreground">
                       R$ {(economic.generatorEnergySavings || 0).toFixed(2)} - R$ {(economic.generatorFuelCostMonthly || 0).toFixed(2)} (diesel) = 
                       <strong> R$ {((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)).toFixed(2)}</strong>
+                    </span>
+                  </div>
+                )}
+                
+                {hasCompensation && (
+                  <div className="flex justify-between py-1 border-b border-border/50">
+                    <span className="text-sky-600 dark:text-sky-400">Eco_Créditos</span>
+                    <span className="text-foreground">
+                      R$ {(economic.compensationSavings || 0).toFixed(2)} - R$ {(economic.fioBCostMonthly || 0).toFixed(2)} (Fio B) = 
+                      <strong> R$ {compensationNet.toFixed(2)}</strong>
                     </span>
                   </div>
                 )}
