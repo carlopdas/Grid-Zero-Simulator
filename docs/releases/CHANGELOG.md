@@ -1,5 +1,23 @@
 # Histórico de alterações (versão de teste)
 
+## Item 6 do plano: consumo (23/12/2026)
+
+- C1: no estado inicial, a primeira edição no consumo criava o modo kWh por mês com 100 kWh/dia fixos, e
+  mudar os kW horários ou o "Escalar preset para kWh/dia" só mudava a forma da curva. Agora o modo padrão é
+  Fator e a energia sai dos perfis: dobrar os kW horários dobra a energia do ano. Projetos antigos sem
+  perfis por dia da semana só abrem em kWh quando os 12 meses guardados diferem do perfil. Projetos salvos
+  com perfis por dia antes deste item abrem como foram salvos (em geral no modo kWh com 100 kWh/dia), agora
+  com o aviso. Modelo em `docs/engineering/modelo-consumo.md`.
+- No modo kWh, a aba de perfis mostra em destaque que os kWh do mês fixam o consumo, com a faixa de
+  multiplicação, e há dois avisos novos: `monthly-kwh-fixes-total` e `monthly-kwh-without-profile`.
+- Trocar de Fator para kWh na aba 12 meses traz de volta os kWh informados (a fatura digitada não se
+  perde ao passar por Fator) e, se não há nenhum, leva para cada mês o total que o Fator dava, sem salto
+  de energia.
+- A barra de um mês sem perfil de carga mostra zero, como o motor, e a semana típica entra na escala do
+  ano.
+- Os totais da tela de consumo usam o ano de referência da tarifa, como o motor (antes, o ano do relógio).
+- Nenhum número do teste de regressão mudou: os cenários de teste já usavam o modo Fator.
+
 ## Item 5 do plano: Grid Zero e injeção na rede (23/12/2026)
 
 - Novo campo "Operação com a rede" na aba Tarifa: Grid Zero (padrão; a sobra solar depois da bateria é

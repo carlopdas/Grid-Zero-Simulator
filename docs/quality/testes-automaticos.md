@@ -14,6 +14,7 @@ usam um cliente comercial fictício (`tests/helpers/fixtures.ts`); nenhum dado r
 | `finance.test.ts` | VPL, TIR (contra Newton-Raphson independente; uma TIR muito negativa conferida pelo VPL na raiz), payback interpolado e degradação dos módulos no fluxo. |
 | `cash-flow.test.ts` | Fluxo de caixa único (`docs/engineering/modelo-financeiro.md`): reajuste da tarifa e inflação da manutenção e das trocas; ciclos pelos kWh descarregados ÷ capacidade útil, iguais no motor, no fluxo e na aba Bateria; tarifa em dobro não muda os ciclos, com e sem arbitragem; ganho negativo da bateria entra negativo; investimento do "Só FV" igual nas duas telas; indicadores (VPL, TIR, paybacks, economia total) iguais aos da tabela em oito cenários; cenário `b` ano a ano contra uma conta de referência escrita à parte; regras de troca (pelos ciclos com a vida acumulada, pela vida máxima, intervalo fixo, sem troca no último ano, vida mínima de 1 ano), valor residual, custo padrão do inversor nos dois cenários, modo "Sem sistema", vida útil não inteira e padrões de projetos antigos. |
 | `grid-injection.test.ts` | Grid Zero e injeção (`docs/engineering/modelo-injecao.md`): em Grid Zero nada é injetado e não há crédito nem Fio B, inclusive em GD II (A3); projeto sem o campo fica em Grid Zero; indicador do corte do inversor no ano e nos meses (A4); com injeção, o mesmo despacho do Grid Zero com a sobra injetada, sem a bateria injetar; créditos e fatura de cada mês contra uma conta de referência escrita à parte em três cenários; passagem de crédito para a ponta pela relação das TE e, sem elas, pela das tarifas totais com aviso; crédito que sobra no ano; janeiro com o saldo de dezembro; diferença de economia igual ao valor dos créditos em GD I; parcelas da economia somando o total; percentual do Fio B informado; crédito da ponta abatendo a fora ponta; ano típico diferente da primeira volta (350 kWp) e igual a uma terceira; tipo de GD de projetos antigos refeito; autoconsumo sem a energia de partida da bateria (N1), sem ajuste nos cenários de SOC automático e com η × (260 − 26) kWh no de SOC inicial de 100%. |
+| `consumption.test.ts` | Consumo (`docs/engineering/modelo-consumo.md`, achado C1): no estado inicial da tela, dobrar os kW horários dobra a energia do ano, no motor e nos totais da tela (que batem com o motor mês a mês); no modo kWh o total de cada mês fica fixo e o aviso `monthly-kwh-fixes-total` aparece; projeto antigo sem perfis por dia só vira kWh quando os meses guardados diferem do perfil (também ao abrir pelo `withDefaults`); trocar de Fator para kWh sem kWh informados não muda a energia de nenhum mês; ir de kWh para Fator e voltar não apaga os kWh informados (digitados, de projeto salvo antes do item 6 ou de meses medidos); semana típica na escala do ano; texto da escala; kWh dos perfis por mês igual ao do motor (janeiro conferido à mão); kWh em mês sem perfil, com aviso. |
 | `calendar.test.ts` | 365 dias, fins de semana, feriados nacionais fixos, modo de dias úteis fixos, perfil por dia da semana. |
 | `validation.test.ts` | Avisos para dados inválidos ou incompletos. |
 | `battery-dispatch.test.ts` | Estratégias da bateria (`docs/engineering/modelo-bess.md`): autoconsumo ≤ 100% e descarga solar dentro do que entrou de sol; nenhuma hora com descarga e recarga pela rede juntas; SOC no alvo no início da ponta em pelo menos 95% dos dias úteis; sem sol excedente, nenhuma descarga conta como solar; sem tarifa, a arbitragem opera como autoconsumo; mais potência de carga não reduz a economia; `solar_only` não compra da rede; arbitragem só descarrega na ponta; `arbitrage_only` não carrega com sol; falta de recarga medida no início da ponta. |
@@ -46,9 +47,11 @@ Ainda sem teste: 10 (falha de equipamento: o motor não modela falhas).
 
 ## Fora desta suíte
 
-Itens de interface (C1 consumo, C6 relatório, C7 projetos, A8 landing) e a ligação das telas de
+Itens de interface (C6 relatório, C7 projetos, A8 landing) e a ligação das telas de
 investimento ao fluxo único (A6, A7; a conta em si está em `cash-flow.test.ts`) são conferidos na
-própria entrega de cada item. A ponta padrão de 4 h da tela (parte do M3) também.
+própria entrega de cada item. A ponta padrão de 4 h da tela (parte do M3) também. O C1 (consumo) saiu
+desta lista no item 6: os totais da tela foram para `lib/consumption.ts` e são testados em
+`consumption.test.ts`.
 Ponta com meia hora (parte do M3) e demanda em 15 minutos (M9) dependem de mudar o passo da
 simulação e ficam para o item 11.
 
@@ -58,7 +61,8 @@ Decisões em aberto registradas nos testes:
 
 ## Evidência
 
-Cada entrega guarda a saída de `pnpm test`. Na versão do item 5: 270 testes, 233 aprovados,
-36 pulados (não se aplicam ao cenário), 1 `todo` (M3, reprovando como esperado), 0 falhas. No item 4
+Cada entrega guarda a saída de `pnpm test`. Na versão do item 6: 280 testes, 243 aprovados,
+36 pulados (não se aplicam ao cenário), 1 `todo` (M3, reprovando como esperado), 0 falhas. No item 5
+eram 270 testes e 233 aprovados. No item 4
 eram 200 testes e 5 `todo`; no item 3, 186 testes e 7 `todo`; no item 2, 150 testes e 8 `todo`; no item 0,
 140 testes e 13 `todo`.
