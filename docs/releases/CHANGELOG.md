@@ -1,5 +1,44 @@
 # Histórico de alterações (versão de teste)
 
+## Item 3 do plano: gerador a diesel (23/12/2026)
+
+- Novo `lib/generator.ts` e modelo em `docs/engineering/modelo-gerador.md`: regra de acionamento (só no horário
+  de ponta, o padrão, ou sempre que faltar energia), potência mínima (padrão 30% da nominal; abaixo dela a rede
+  atende) e consumo de diesel por curva linear (L/h = F0 × nominal + F1 × entregue), com preço do diesel.
+- `lib/year-simulation.ts`: o custo do diesel sai da economia de cada mês, depois da trava de economia, que vale
+  só para a fatura (o "% da fatura" da trava também passa a ser medido só na fatura). No modo "Sem sistema" o
+  gerador fica desligado (C5). Resultado anual com litros, custo, horas ligado, partidas e `generatorNetSavings`
+  (economia com o gerador menos a mesma simulação sem ele); parcelas da economia com a energia evitada pelo
+  gerador e o diesel. Com gerador, os cenários se chamam "Só FV + gerador" e "FV + bateria + gerador".
+- `lib/grid-zero-types.ts`: campos novos opcionais em `GeneratorConfig` (projetos antigos usam os padrões) e
+  `billSavings`, `generatorKwh`, `generatorFuelLiters`, `generatorFuelCost` no resumo do mês (e
+  `generatorFuelCostMonthly`, em R$/mês, nas parcelas da economia).
+- `lib/validation.ts`: avisos `generator-peak-without-tariff`, `generator-no-fuel-price` e `generator-uneconomic`
+  (este pela comparação com a simulação sem gerador, que inclui demanda e trava). O aviso
+  `battery-increases-bill` ganhou tolerância de R$ 0,01 para não disparar por arredondamento.
+- Telas: o cartão do gerador (aba Bateria) passa a se chamar "Gerador a Diesel" e ganha regra de acionamento,
+  potência mínima, preço do diesel e os dois coeficientes da curva, com o consumo a 50% e a 100% para conferir
+  no datasheet; ao ligar ou editar, grava todos os campos no projeto. O cartão "Energia Gerador" mostra o
+  diesel do ano. Na Análise Econômica, o cartão de economia avisa quanto de diesel já foi descontado, as duas
+  listas de parcelas ganham a linha do gerador, a cascata da fatura ganha a energia que o gerador evitou e o
+  selo do modo diz "+ gerador". O relatório mostra a redução da fatura sem o diesel e o diesel em linha
+  própria (e no JSON). A exportação traz a coluna do gerador na planilha do dia e economia na fatura, energia
+  do gerador, litros e custo do diesel no resumo mensal. A comparação de cenários usa o nome que vem do motor.
+- Testes: C5 deixou de ser `todo` e foi para `tests/generator.test.ts`, com a curva de consumo, a economia menos
+  o diesel, a trava antes do diesel, a potência mínima, a regra de ponta, os avisos (inclusive o caso em que o
+  gerador corta ultrapassagem e não pode ser acusado), horas e partidas com valores fixados. A referência
+  independente passou a ter a mesma regra do gerador. Novo cenário `d2` (gerador sempre que faltar energia).
+  186 testes, 155 aprovados, 24 pulados, 7 `todo`, 0 falhas. `next build` sem erro.
+- Regressão (diesel de teste a R$ 6,00/L): mudou só o cenário `d`, e entrou o `d2`:
+  - `d` (gerador de 60 kW só na ponta): o gerador caiu de 286.396,9 para 43.206,9 kWh/ano (759 horas, 253
+    partidas, 13.298 L, R$ 79.789,85 de diesel). Economia de R$ 362.351,08 (sem diesel) para R$ 153.670,55 por
+    ano, R$ 39.029,17 a mais que sem o gerador; "Sem sistema" de R$ 283.599,00 (errado) para 0; "Só FV +
+    gerador" de R$ 361.597,00 para R$ 144.749,51.
+  - `d2` (gerador sempre que faltar energia): 283.137,0 kWh/ano, 213 partidas e R$ 540.285,56 de diesel;
+    economia de R$ −179.662,23 por ano, R$ 294.303,61 a menos que sem o gerador, com o aviso
+    `generator-uneconomic`. Fica perto do comportamento antigo (286.396,9 kWh), mas com o custo e com a
+    potência mínima: em 258 horas a falta ficou abaixo de 18 kW e 3.259,9 kWh foram para a rede.
+
 ## Item 2 do plano: despacho da bateria (23/12/2026)
 
 - `lib/year-simulation.ts`: estratégias explícitas, conforme o texto da aba Bateria
