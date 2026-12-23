@@ -207,22 +207,10 @@ const emptyResults: SimulationResults = {
     lcoe: 0,
     irr: 0,
     npv: 0,
-    marginalSavingsPerBattery: 0,
-    marginalPaybackYears: 0,
-    isOptimallySized: true,
+    peakLoadKwh: 0,
     peakDeficitKwh: 0,
     peakCoveragePercent: 0,
     gridEnergySaved: 0
-  },
-  sizing: {
-    requiredEnergy: 0,
-    correctedEnergy: 0,
-    batteryCount: 0,
-    requiredPower: 0,
-    totalCapacity: 0,
-    systemVoltage: 0,
-    peakCurrent: 0,
-    warnings: []
   }
 }
 

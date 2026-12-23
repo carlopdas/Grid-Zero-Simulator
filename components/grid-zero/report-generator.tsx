@@ -12,6 +12,8 @@ import {
   AnalysisMode 
 } from "@/lib/grid-zero-types"
 import { buildInsights } from "@/lib/insights"
+import { buildReportJson, reportBattery, reportPeak } from "@/lib/report"
+import { fmtBRL, fmtNum } from "@/lib/format"
 import { FileText, Download, Printer, CheckCircle2 } from "lucide-react"
 
 interface ReportGeneratorProps {
@@ -38,52 +40,7 @@ export function ReportGenerator({
   }
 
   const handleExport = () => {
-    const reportData = {
-      dataEmissao: new Date().toLocaleDateString('pt-BR'),
-      nomeDoProjeto: projectName,
-      modoAnalise: analysisMode,
-      consumo: {
-        perfil: consumption.type,
-        diario: consumption.dailyConsumption,
-        mensal: consumption.monthlyConsumption,
-        anual: consumption.annualConsumption
-      },
-      geracao: {
-        potenciaInstalada: generation.installedPower,
-        performanceRatio: generation.performanceRatio,
-        irradianciaMedia: generation.irradiance.annualAverage,
-        geracaoDiaria: generation.hourlyGeneration.reduce((a, b) => a + b, 0)
-      },
-      bateria: battery.enabled ? {
-        capacidade: battery.capacity,
-        quantidade: battery.quantity,
-        capacidadeTotal: battery.capacity * battery.quantity,
-        eficiencia: battery.efficiency,
-        dod: battery.dod
-      } : null,
-      resultados: {
-        energiaGerada: results.totalGenerated,
-        energiaConsumida: results.totalConsumed,
-        autoconsumo: results.selfConsumptionPercent,
-        energiaCurtailed: results.curtailedEnergy,
-        operacaoRede: results.gridMode === 'net-metering' ? 'com injeção' : 'Grid Zero',
-        energiaInjetada: results.gridExport,
-        energiaCompensada: results.compensatedEnergy ?? 0,
-        fioBAnual: results.fioBCost ?? 0,
-        corteInversor: results.clippingLoss,
-        independenciaEnergetica: results.energyIndependence,
-        energiaArmazenada: results.storedEnergy,
-        energiaDescarregada: results.dischargedEnergy
-      },
-      economico: tariff.enabled ? {
-        economiaMensal: results.economic.monthlySavings,
-        economiaAnual: results.economic.annualSavings,
-        peakShaving: results.economic.peakShavingSavings,
-        dieselMensal: results.economic.generatorFuelCostMonthly ?? 0,
-        dieselLitrosAno: results.generatorFuelLiters ?? 0
-      } : null,
-      dimensionamento: results.sizing
-    }
+    const reportData = buildReportJson({ results, consumption, generation, battery, tariff, analysisMode, projectName })
 
     const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -101,6 +58,8 @@ export function ReportGenerator({
   }
 
   const optimizationWarnings = (results.warnings ?? []).filter((warning) => warning.id !== 'bill-divergence')
+  const bank = reportBattery(results, battery, analysisMode)
+  const peak = reportPeak(results, tariff)
   const insights = buildInsights(results, tariff, battery, battery.enabled && analysisMode === 'pv-bess')
 
   return (
@@ -140,7 +99,7 @@ export function ReportGenerator({
                 <CardTitle className="text-2xl text-foreground">Grid-Zero</CardTitle>
                 {projectName && <p className="text-sm text-muted-foreground">Projeto: {projectName}</p>}
                 <CardDescription className="text-base text-muted-foreground">
-                  Relatório de Dimensionamento e Análise
+                  Relatório de Simulação e Análise
                 </CardDescription>
               </div>
               <Badge variant="outline" className="text-sm">
@@ -167,13 +126,13 @@ export function ReportGenerator({
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Potência FV</p>
-                <p className="font-medium text-foreground">{generation.installedPower} kWp</p>
+                <p className="font-medium text-foreground">{fmtNum(generation.installedPower, 2)} kWp</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Bateria</p>
                 <p className="font-medium text-foreground">
                   {battery.enabled 
-                    ? `${battery.quantity}x ${battery.capacity} kWh` 
+                    ? `${Math.max(1, battery.quantity ?? 1)}x ${fmtNum(battery.capacity)} kWh${bank ? '' : ' (fora desta análise)'}` 
                     : 'Desabilitada'}
                 </p>
               </div>
@@ -193,111 +152,88 @@ export function ReportGenerator({
                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                   <p className="text-sm text-muted-foreground">Geração anual</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{results.totalGenerated.toFixed(1)} kWh/dia</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.totalGenerated)} kWh/ano</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-blue-400" />
                   <p className="text-sm text-muted-foreground">Consumo anual</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{results.totalConsumed.toFixed(1)} kWh/dia</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.totalConsumed)} kWh/ano</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-amber-400" />
                   <p className="text-sm text-muted-foreground">Autoconsumo</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{results.selfConsumptionPercent.toFixed(1)}%</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.selfConsumptionPercent)}%</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-red-400" />
-                  <p className="text-sm text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Energia Curtailed'}</p>
+                  <p className="text-sm text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Energia cortada'}</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy).toFixed(1)} kWh</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy)} kWh/ano</p>
               </div>
               <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-blue-400" />
                   <p className="text-sm text-muted-foreground">Independência</p>
                 </div>
-                <p className="gradient-value mt-1 text-2xl font-bold">{results.energyIndependence.toFixed(1)}%</p>
+                <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.energyIndependence)}%</p>
               </div>
-              {battery.enabled && (
+              {bank && (
                 <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    <p className="text-sm text-muted-foreground">Bateria Utilizada</p>
+                    <p className="text-sm text-muted-foreground">Energia da bateria</p>
                   </div>
-                  <p className="gradient-value mt-1 text-2xl font-bold">{results.dischargedEnergy.toFixed(1)} kWh</p>
+                  <p className="gradient-value mt-1 text-2xl font-bold">{fmtNum(results.dischargedEnergy)} kWh/ano</p>
                 </div>
               )}
             </div>
           </CardContent>
         </Card>
 
-        {/* Sizing Results */}
-        {battery.enabled && (
+        {/* Bateria e ponta (item 7): valores da simulação, sem dimensionamento ou veredito inventados */}
+        {(bank || peak) && (
           <Card className="glass-card border-0 mt-4 print:border print:shadow-none">
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg text-foreground">Dimensionamento BESS</CardTitle>
+              <CardTitle className="text-lg text-foreground">{bank ? 'Bateria e horário de ponta' : 'Horário de ponta'}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Energia Requerida</p>
-                  <p className="gradient-value text-xl font-bold">{results.sizing.requiredEnergy.toFixed(1)} kWh</p>
+              {bank && (
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Capacidade do banco</p>
+                    <p className="gradient-value text-xl font-bold">{fmtNum(bank.nominalKwh)} kWh</p>
+                    <p className="text-xs text-muted-foreground">{bank.units} × {fmtNum(battery.capacity)} kWh · útil {fmtNum(bank.usableKwh)} kWh</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Potência de descarga</p>
+                    <p className="gradient-value text-xl font-bold">{fmtNum(bank.dischargePowerKw)} kW</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Energia descarregada</p>
+                    <p className="gradient-value text-xl font-bold">{fmtNum(bank.dischargedKwh)} kWh/ano</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Ciclos equivalentes</p>
+                    <p className="gradient-value text-xl font-bold">{bank.equivalentCycles === null ? '—' : `${fmtNum(bank.equivalentCycles)} por ano`}</p>
+                    <p className="text-xs text-muted-foreground">kWh descarregados ÷ capacidade útil</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Energia Corrigida</p>
-                  <p className="gradient-value text-xl font-bold">{results.sizing.correctedEnergy.toFixed(1)} kWh</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Capacidade Total</p>
-                  <p className="gradient-value text-xl font-bold">{results.sizing.totalCapacity.toFixed(1)} kWh</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Potência Requerida</p>
-                  <p className="gradient-value text-xl font-bold">{results.sizing.requiredPower.toFixed(1)} kW</p>
-                </div>
-              </div>
-              
-              {/* Optimization Analysis - replaces old warnings */}
-              <div className={`mt-4 rounded-2xl p-4 ${
-                results.economic.isOptimallySized 
-                  ? 'bg-green-500/10' 
-                  : 'bg-amber-500/10'
-              }`}>
-                <div className="flex items-start gap-3">
-                  {results.economic.isOptimallySized ? (
-                    <>
-                      <CheckCircle2 className="h-5 w-5 text-green-400 mt-0.5" />
-                      <div>
-                        <p className="font-medium text-green-400">Sistema Otimizado Economicamente</p>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          A bateria atual atende {results.economic.peakCoveragePercent?.toFixed(1) || 0}% da demanda no horario ponta.
-                          {results.economic.peakDeficitKwh > 0 && (
-                            <span> O deficit restante ({results.economic.peakDeficitKwh?.toFixed(1)} kWh/dia) nao justifica investimento adicional.</span>
-                          )}
-                        </p>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <Badge variant="outline" className="bg-amber-500/20 text-amber-400 border-amber-500/30">
-                        Analise
-                      </Badge>
-                      <div>
-                        <p className="font-medium text-amber-400">Oportunidade de Otimizacao</p>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          Cobertura atual na ponta: {results.economic.peakCoveragePercent?.toFixed(1) || 0}%.
-                          Adicionar bateria traria economia marginal de R$ {results.economic.marginalSavingsPerBattery?.toFixed(2) || 0}/mes
-                          com payback de {results.economic.marginalPaybackYears === Infinity ? '∞' : results.economic.marginalPaybackYears?.toFixed(1) || '∞'} anos.
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </div>
+              )}
+              <div className={`${bank ? 'mt-4 ' : ''}rounded-2xl bg-secondary p-4 text-sm text-muted-foreground`}>
+                {peak ? (
+                  <p>
+                    No horário de ponta, o consumo foi de {fmtNum(peak.loadKwh)} kWh/ano, e {fmtNum(peak.coveragePercent)}% dele foi atendido sem a rede
+                    {bank ? ' (sol, bateria e gerador, se houver)' : ' (sol e gerador, se houver)'}. A rede atendeu {fmtNum(peak.gridKwh)} kWh/ano na ponta.
+                    {bank && results.economic.dailyArbitrageChargeKwh > 0 ? ' Parte da energia que a bateria entregou foi carregada da rede fora da ponta.' : ''}
+                  </p>
+                ) : (
+                  <p>{tariff.enabled ? 'Não há consumo no horário de ponta com os dados atuais.' : 'Sem a tarifa ligada não há horário de ponta, então a cobertura da ponta não é calculada.'}</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -314,19 +250,19 @@ export function ReportGenerator({
                 <div>
                   <p className="text-sm text-muted-foreground">Economia Mensal</p>
                   <p className="gradient-value text-xl font-bold">
-                    R$ {results.economic.monthlySavings.toFixed(2)}
+                    {fmtBRL(results.economic.monthlySavings, true)}/mês
                   </p>
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Economia Anual</p>
                   <p className="gradient-value text-xl font-bold">
-                    R$ {results.economic.annualSavings.toFixed(2)}
+                    {fmtBRL(results.economic.annualSavings, true)}/ano
                   </p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Peak Shaving</p>
+                  <p className="text-sm text-muted-foreground">Economia na demanda</p>
                   <p className="gradient-value text-xl font-bold">
-                    R$ {results.economic.peakShavingSavings.toFixed(2)}/mês
+                    {fmtBRL(results.economic.peakShavingSavings, true)}/mês
                   </p>
                 </div>
               </div>
@@ -335,13 +271,13 @@ export function ReportGenerator({
         )}
 
         <section className="mt-4 grid gap-4 md:grid-cols-2 print:break-before-page" aria-label="Resumo de melhorias e otimizações">
-          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><p>Redução estimada da fatura: R$ {Number.isFinite(results.economic.monthlySavings) ? (results.economic.monthlySavings + (results.economic.generatorFuelCostMonthly ?? 0)).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : '—'}/mês.</p>{(results.economic.generatorFuelCostMonthly ?? 0) > 0 && <p>Diesel do gerador: R$ {(results.economic.generatorFuelCostMonthly ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}/mês ({(results.generatorFuelLiters ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} L/ano), já descontado da economia.</p>}<p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${results.selfConsumptionPercent.toFixed(1)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh` : '—'}.</p></CardContent></Card>
+          <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que o sistema melhorou</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">{tariff.enabled ? <p>Redução estimada da fatura: {fmtBRL(results.economic.monthlySavings + (results.economic.generatorFuelCostMonthly ?? 0), true)}/mês.</p> : <p>Sem a tarifa ligada, a redução da fatura não é calculada.</p>}{tariff.enabled && (results.economic.generatorFuelCostMonthly ?? 0) > 0 && <p>Diesel do gerador: {fmtBRL(results.economic.generatorFuelCostMonthly ?? 0, true)}/mês ({(results.generatorFuelLiters ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} L/ano), já descontado da economia.</p>}<p>Autoconsumo estimado: {Number.isFinite(results.selfConsumptionPercent) ? `${fmtNum(results.selfConsumptionPercent)}%` : '—'}.</p><p>Energia anual evitada da rede: {Number.isFinite(results.totalConsumed - results.gridImport) ? `${(results.totalConsumed - results.gridImport).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kWh/ano` : '—'}.</p></CardContent></Card>
           <Card className="glass-card"><CardHeader><CardTitle className="text-lg">O que pode ser otimizado</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground"><ul className="list-disc space-y-1 pl-5">{optimizationWarnings.map((warning) => <li key={warning.id}>{warning.message}</li>)}{insights.map((insight) => <li key={`insight-${insight.id}`}><span className="font-medium text-foreground">{insight.title}:</span> {insight.value}</li>)}{optimizationWarnings.length === 0 && insights.length === 0 && <li>Não foram identificados avisos com os dados atuais.</li>}</ul></CardContent></Card>
         </section>
 
         {/* Footer */}
         <div className="mt-8 border-t border-border pt-4 text-center text-sm text-muted-foreground print:mt-12">
-          <p>BESS Sizing Platform - Relatório gerado automaticamente</p>
+          <p>Grid-Zero Sizing Platform · Relatório gerado automaticamente</p>
           <p>{new Date().toLocaleString('pt-BR')}</p>
         </div>
       </div>
