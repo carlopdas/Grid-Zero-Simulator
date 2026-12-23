@@ -136,6 +136,7 @@ const defaultTariff: TariffConfig = {
   icmsPercent: 0,
   pisPercent: 0,
   cofinsPercent: 0,
+  gridMode: 'zero-export',
   gdType: 'GD1',
   compensationFactor: 1.0
 }
