@@ -35,7 +35,8 @@ describe('motor = referência independente (autoconsumo)', () => {
         assert.ok(worst < KWH_TOL, `maior diferença ${worst} kWh em ${where}`)
       })
 
-      if (inputs.tariff.gdType === 'GD1') {
+      // Em Grid Zero não há crédito nem Fio B; a fatura com créditos é conferida em grid-injection.test.ts.
+      if (inputs.tariff.gridMode !== 'net-metering') {
         test('fatura mensal (antes e depois) igual à fatura de referência sobre a mesma série', () => {
           for (const m of result.months) {
             const hours = result.days.filter((d) => d.day.month === m.month).flatMap((d) => d.hourlyData)

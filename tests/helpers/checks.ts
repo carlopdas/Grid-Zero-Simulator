@@ -37,7 +37,9 @@ export function usableBounds(inputs: SimulationInputs) {
 }
 
 export interface InvariantReport {
-  maxSolarBalanceErr: number // geração após inversor = útil + carga solar + excedente (vale para Grid Zero, sem injeção; ver A3)
+  maxSolarBalanceErr: number // geração após o inversor = útil + carga solar + corte + injeção (item 5, A3)
+  exportInGridZero: number // horas com injeção em Grid Zero
+  curtailWithInjection: number // horas com corte (além do inversor) no modo com injeção
   maxLoadBalanceErr: number // carga = útil + descarga + gerador + (importação − carga pela rede)
   maxStoredLedgerErr: number // energia armazenada hora a hora vs SOC informado
   socOutOfRange: number
@@ -55,13 +57,17 @@ export function checkInvariants(result: YearResult, inputs: SimulationInputs): I
   const { capacity, minSoc, maxSoc, eta } = usableBounds(inputs)
   const active = bessActive(inputs)
   const g = resolveGenerator(inputs.generator)
-  const rep: InvariantReport = { maxSolarBalanceErr: 0, maxLoadBalanceErr: 0, maxStoredLedgerErr: 0, socOutOfRange: 0, chargeOverPower: 0, dischargeOverPower: 0, generatorOverPower: 0, generatorBelowMin: 0, generatorOutsideRule: 0, negativeValues: 0, maxDayContinuityErr: 0 }
+  const injection = inputs.tariff.gridMode === 'net-metering'
+  const rep: InvariantReport = { maxSolarBalanceErr: 0, exportInGridZero: 0, curtailWithInjection: 0, maxLoadBalanceErr: 0, maxStoredLedgerErr: 0, socOutOfRange: 0, chargeOverPower: 0, dischargeOverPower: 0, generatorOverPower: 0, generatorBelowMin: 0, generatorOutsideRule: 0, negativeValues: 0, maxDayContinuityErr: 0 }
   const keys: (keyof HourlySimulationResult)[] = ['originalGeneration', 'clippedGeneration', 'usefulGeneration', 'load', 'curtailed', 'batteryChargeSolar', 'batteryChargeGrid', 'batteryDischarge', 'generatorOutput', 'gridImport', 'gridExport']
   result.days.forEach((day, i) => {
     if (active && i > 0) rep.maxDayContinuityErr = Math.max(rep.maxDayContinuityErr, Math.abs(day.startSoc - result.days[i - 1].endSoc))
     let stored = (day.startSoc / 100) * capacity
     for (const r of day.hourlyData) {
-      rep.maxSolarBalanceErr = Math.max(rep.maxSolarBalanceErr, Math.abs(r.clippedGeneration - (r.usefulGeneration + r.batteryChargeSolar + r.curtailed)))
+      // A parte cortada pelo inversor (original − após o inversor) é conferida em grid-injection.test.ts.
+      rep.maxSolarBalanceErr = Math.max(rep.maxSolarBalanceErr, Math.abs(r.clippedGeneration - (r.usefulGeneration + r.batteryChargeSolar + r.curtailed + r.gridExport)))
+      if (!injection && r.gridExport > 1e-9) rep.exportInGridZero++
+      if (injection && r.curtailed > 1e-9) rep.curtailWithInjection++
       rep.maxLoadBalanceErr = Math.max(rep.maxLoadBalanceErr, Math.abs(r.load - (r.usefulGeneration + r.batteryDischarge + r.generatorOutput + (r.gridImport - r.batteryChargeGrid))))
       for (const k of keys) if ((r[k] as number) < -1e-9) rep.negativeValues++
       if (r.batteryChargeSolar + r.batteryChargeGrid > b.chargePower * b.quantity + 1e-9) rep.chargeOverPower++

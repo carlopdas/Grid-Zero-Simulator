@@ -15,7 +15,11 @@ describe('balanço de energia e limites físicos', () => {
         assert.equal(result.days.length, 365)
         for (const d of result.days) assert.equal(d.hourlyData.length, 24)
       })
-      test('geração após o inversor = uso direto + carga solar + excedente', () => assert.ok(rep.maxSolarBalanceErr < KWH_TOL, `erro máx ${rep.maxSolarBalanceErr} kWh`))
+      test('geração após o inversor = uso direto + carga solar + corte + injeção', () => assert.ok(rep.maxSolarBalanceErr < KWH_TOL, `erro máx ${rep.maxSolarBalanceErr} kWh`))
+      test('Grid Zero não injeta; com injeção, a sobra não é cortada', () => {
+        assert.equal(rep.exportInGridZero, 0, 'horas com injeção em Grid Zero')
+        assert.equal(rep.curtailWithInjection, 0, 'horas com corte no modo com injeção')
+      })
       test('carga = uso direto + descarga + gerador + rede (sem a carga da bateria)', () => assert.ok(rep.maxLoadBalanceErr < KWH_TOL, `erro máx ${rep.maxLoadBalanceErr} kWh`))
       test('nenhuma grandeza de energia negativa', () => assert.equal(rep.negativeValues, 0))
       test('carga e descarga dentro da potência do PCS', { skip: noBattery }, () => {
