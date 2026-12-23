@@ -1,6 +1,6 @@
 // Cliente comercial fictício usado em todos os testes. Nenhum dado de cliente real.
 // Mesmas entradas da auditoria independente da Etapa 1 (grid-zero/etapa1/calc/common.js).
-import type { AnalysisMode, BatteryStrategy, GDType, SimulationInputs } from '../../lib/grid-zero-types'
+import type { AnalysisMode, BatteryStrategy, GDType, GeneratorDispatchMode, SimulationInputs } from '../../lib/grid-zero-types'
 
 export const REFERENCE_YEAR = 2026
 export const PV_SHAPE = [0, 0, 0, 0, 0, 0.05, 0.15, 0.35, 0.55, 0.75, 0.9, 0.95, 1.0, 0.95, 0.85, 0.7, 0.5, 0.3, 0.1, 0.02, 0, 0, 0, 0]
@@ -24,6 +24,10 @@ export interface CaseOptions {
   strategy?: BatteryStrategy
   arbitrageDailyLimit?: number
   genset?: boolean
+  genKw?: number
+  genMode?: GeneratorDispatchMode
+  genMinPercent?: number
+  dieselPrice?: number
   contracted?: number
   taxes?: boolean
   gdType?: GDType
@@ -60,7 +64,9 @@ export function makeInputs(o: CaseOptions = {}): SimulationInputs {
       chargeWindowStart: 21, chargeWindowEnd: 18, dischargeWindowStart: 18, dischargeWindowEnd: 21, targetSocAtPeakStart: 95,
       costPerKwh: 1500, socMode: o.socMode ?? 'auto', warrantedCycles: 6000, endOfLifeCapacity: 70, replacementMode: 'cycles', allowChargeOutsideWindow: false,
     },
-    generator: { enabled: o.genset ?? false, nominalPower: 60 },
+    // Diesel de teste a R$ 6,00/L (de propósito diferente do padrão do motor, para pegar quem ignora o campo).
+    generator: { enabled: o.genset ?? false, nominalPower: o.genKw ?? 60, dispatchMode: o.genMode ?? 'peak', minLoadPercent: o.genMinPercent ?? 30,
+      fuelPricePerLiter: o.dieselPrice ?? 6, fuelInterceptLPerHKw: 0.033, fuelSlopeLPerKwh: 0.273 },
     tariff: {
       enabled: true, energyRate: 0.6, te: 0.3, tusd: 0.3, peakRate: 2.75, offPeakRate: 0.53, contractedDemand: o.contracted ?? 135, demandRate: 41,
       peakHours: { start: 18, end: 21 }, monthlyPeakConsumption: 0, monthlyOffPeakConsumption: 0, currentMonthlyBill: 0, minimumMonthlyBillCost: 0,
@@ -83,7 +89,8 @@ export const SCENARIOS: Scenario[] = [
   { id: 'c1', description: 'FV 150 + bateria, arbitragem arbitrage_only', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'arbitrage_only' }, matchesReference: false },
   { id: 'c2', description: 'FV 150 + bateria, arbitragem auto_optimization (padrão)', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'auto_optimization' }, matchesReference: false },
   { id: 'c3', description: 'FV 150 + bateria, arbitragem ligada com estratégia solar_only (= autoconsumo)', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'solar_only' }, matchesReference: true },
-  { id: 'd', description: 'FV 150 + bateria + gerador 60 kW', options: { mode: 'pv-bess', bess: true, genset: true }, matchesReference: true },
+  { id: 'd', description: 'FV 150 + bateria + gerador 60 kW só na ponta (padrão)', options: { mode: 'pv-bess', bess: true, genset: true }, matchesReference: true },
+  { id: 'd2', description: 'FV 150 + bateria + gerador 60 kW sempre que faltar energia', options: { mode: 'pv-bess', bess: true, genset: true, genMode: 'any_deficit' }, matchesReference: true },
   { id: 'e', description: 'FV 250 kWp, inversor 120 kW CA (clipping), PCS 50 kW', options: { mode: 'pv-bess', kwp: 250, bess: true, inverterKw: 120, pcs: 50 }, matchesReference: true },
   { id: 'f1', description: 'FV 250 + bateria, SOC inicial manual 100%', options: { mode: 'pv-bess', kwp: 250, bess: true, socMode: 'manual', initialSoc: 100 }, matchesReference: true },
   { id: 'f2', description: 'FV 250 + bateria, SOC inicial manual no mínimo (10%)', options: { mode: 'pv-bess', kwp: 250, bess: true, socMode: 'manual', initialSoc: 10 }, matchesReference: true },

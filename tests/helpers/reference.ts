@@ -53,7 +53,7 @@ export function refBill(input: RefBillInput, tariff: TariffConfig, year = 2026):
 export interface RefConfig {
   kwp: number; inverterKw: number
   bess: boolean; capacity: number; chargePower: number; dischargePower: number; eta: number; eMin: number; eMax: number
-  genset: boolean; generatorKw: number
+  genset: boolean; generatorKw: number; generatorMode: 'peak' | 'any_deficit'; generatorMinKw: number
 }
 export interface RefRow {
   dayIndex: number; month: number; hour: number; load: number; generation: number; pv: number; clip: number; direct: number
@@ -61,7 +61,9 @@ export interface RefRow {
 }
 
 // Autoconsumo puro: carrega só com excedente solar, descarrega sempre que falta energia, gerador por último.
-export function refYearSelfConsumption(cfg: RefConfig, initialStored: number): RefRow[] {
+// Gerador: liga só se a regra permite (ponta ou qualquer hora) e a falta chega à potência mínima; abaixo dela, rede.
+// isPeak diz quais horas são de ponta (a conferência usa a divisão do motor; o calendário é testado à parte).
+export function refYearSelfConsumption(cfg: RefConfig, initialStored: number, isPeak: (dayIndex: number, hour: number) => boolean = () => false): RefRow[] {
   const rows: RefRow[] = []
   let stored = initialStored
   refCalendar2026().forEach((day, dayIndex) => {
@@ -84,9 +86,17 @@ export function refYearSelfConsumption(cfg: RefConfig, initialStored: number): R
           net -= discharge
         }
       }
-      if (cfg.genset && net > 0) { generator = Math.min(net, cfg.generatorKw); net -= generator }
+      const ruleAllows = cfg.generatorMode === 'any_deficit' || isPeak(dayIndex, hour)
+      if (cfg.genset && ruleAllows && net > 1e-9 && net >= cfg.generatorMinKw - 1e-9) { generator = Math.min(net, cfg.generatorKw); net -= generator }
       rows.push({ dayIndex, month: day.month, hour, load, generation, pv, clip: generation - pv, direct, chargeSolar, discharge, generator, gridImport: net, surplus, stored })
     }
   })
   return rows
+}
+
+// Diesel da referência: curva linear L/h = F0 × nominal + F1 × entregue, só nas horas em que o gerador está ligado.
+export function refFuelLiters(generatorByHour: number[], nominalKw: number, f0: number, f1: number): number {
+  let liters = 0
+  for (const g of generatorByHour) if (g > 0) liters += f0 * nominalKw + f1 * g
+  return liters
 }
