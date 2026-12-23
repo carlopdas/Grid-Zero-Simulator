@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { SCENARIOS } from './helpers/fixtures'
 import { bessActive, KWH_TOL, runScenario, usableBounds } from './helpers/checks'
 import { refBill, refYearSelfConsumption } from './helpers/reference'
+import { resolveGenerator } from '../lib/generator'
 
 describe('motor = referência independente (autoconsumo)', () => {
   for (const s of SCENARIOS.filter((x) => x.matchesReference)) {
@@ -17,7 +18,8 @@ describe('motor = referência independente (autoconsumo)', () => {
         bess: active, capacity, chargePower: inputs.battery.chargePower, dischargePower: inputs.battery.dischargePower, eta,
         eMin: (minSoc / 100) * capacity, eMax: (maxSoc / 100) * capacity,
         genset: inputs.generator.enabled, generatorKw: inputs.generator.nominalPower,
-      }, active ? (result.days[0].startSoc / 100) * capacity : 0)
+        generatorMode: resolveGenerator(inputs.generator).dispatchMode, generatorMinKw: inputs.generator.nominalPower * resolveGenerator(inputs.generator).minLoadPercent / 100,
+      }, active ? (result.days[0].startSoc / 100) * capacity : 0, (dayIndex, hour) => result.days[dayIndex].hourlyData[hour].isPeakHour)
       const motor = result.days.flatMap((d) => d.hourlyData)
 
       test('mesma importação, carga, descarga, gerador e energia armazenada em todas as horas', () => {

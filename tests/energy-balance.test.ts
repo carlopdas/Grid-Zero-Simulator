@@ -23,6 +23,10 @@ describe('balanço de energia e limites físicos', () => {
         assert.equal(rep.dischargeOverPower, 0)
       })
       test('gerador dentro da potência nominal', { skip: noGenerator }, () => assert.equal(rep.generatorOverPower, 0))
+      test('gerador nunca abaixo da potência mínima e só nas horas que a regra permite', { skip: noGenerator }, () => {
+        assert.equal(rep.generatorBelowMin, 0)
+        assert.equal(rep.generatorOutsideRule, 0)
+      })
       test('SOC dentro de [mínimo efetivo, máximo] e coerente com a energia que entra e sai', { skip: noBattery }, () => {
         assert.equal(rep.socOutOfRange, 0)
         assert.ok(rep.maxStoredLedgerErr < KWH_TOL, `erro máx ${rep.maxStoredLedgerErr} kWh`)

@@ -1,5 +1,6 @@
 import type { HourlySimulationResult, SimulationInputs, YearResult } from '../../lib/grid-zero-types'
 import { simulateYear } from '../../lib/year-simulation'
+import { resolveGenerator } from '../../lib/generator'
 import { makeInputs, REFERENCE_YEAR, scenario } from './fixtures'
 
 // Tolerância de energia por hora: 0,001 kWh (critério de aceitação do plano, item 0).
@@ -43,6 +44,8 @@ export interface InvariantReport {
   chargeOverPower: number
   dischargeOverPower: number
   generatorOverPower: number
+  generatorBelowMin: number // horas com o gerador ligado abaixo da potência mínima
+  generatorOutsideRule: number // horas com o gerador ligado fora da ponta no modo "só na ponta"
   negativeValues: number
   maxDayContinuityErr: number
 }
@@ -51,7 +54,8 @@ export function checkInvariants(result: YearResult, inputs: SimulationInputs): I
   const b = inputs.battery
   const { capacity, minSoc, maxSoc, eta } = usableBounds(inputs)
   const active = bessActive(inputs)
-  const rep: InvariantReport = { maxSolarBalanceErr: 0, maxLoadBalanceErr: 0, maxStoredLedgerErr: 0, socOutOfRange: 0, chargeOverPower: 0, dischargeOverPower: 0, generatorOverPower: 0, negativeValues: 0, maxDayContinuityErr: 0 }
+  const g = resolveGenerator(inputs.generator)
+  const rep: InvariantReport = { maxSolarBalanceErr: 0, maxLoadBalanceErr: 0, maxStoredLedgerErr: 0, socOutOfRange: 0, chargeOverPower: 0, dischargeOverPower: 0, generatorOverPower: 0, generatorBelowMin: 0, generatorOutsideRule: 0, negativeValues: 0, maxDayContinuityErr: 0 }
   const keys: (keyof HourlySimulationResult)[] = ['originalGeneration', 'clippedGeneration', 'usefulGeneration', 'load', 'curtailed', 'batteryChargeSolar', 'batteryChargeGrid', 'batteryDischarge', 'generatorOutput', 'gridImport', 'gridExport']
   result.days.forEach((day, i) => {
     if (active && i > 0) rep.maxDayContinuityErr = Math.max(rep.maxDayContinuityErr, Math.abs(day.startSoc - result.days[i - 1].endSoc))
@@ -63,6 +67,8 @@ export function checkInvariants(result: YearResult, inputs: SimulationInputs): I
       if (r.batteryChargeSolar + r.batteryChargeGrid > b.chargePower * b.quantity + 1e-9) rep.chargeOverPower++
       if (r.batteryDischarge > b.dischargePower * b.quantity + 1e-9) rep.dischargeOverPower++
       if (inputs.generator.enabled && r.generatorOutput > inputs.generator.nominalPower + 1e-9) rep.generatorOverPower++
+      if (r.generatorOutput > 0 && r.generatorOutput < g.nominalPower * g.minLoadPercent / 100 - 1e-9) rep.generatorBelowMin++
+      if (r.generatorOutput > 0 && g.dispatchMode !== 'any_deficit' && !r.isPeakHour) rep.generatorOutsideRule++
       if (active) {
         stored += (r.batteryChargeSolar + r.batteryChargeGrid) * eta - r.batteryDischarge / eta
         rep.maxStoredLedgerErr = Math.max(rep.maxStoredLedgerErr, Math.abs(stored - (r.soc / 100) * capacity))
