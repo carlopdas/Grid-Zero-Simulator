@@ -1,5 +1,6 @@
 import type { BatteryConfig, SimulationResults, TariffConfig } from './grid-zero-types'
 import { fmtNum } from './format'
+import { batteryUsableKwh } from './finance'
 
 export type InsightSeverity = 'critical' | 'attention' | 'info'
 
@@ -72,7 +73,8 @@ export function buildInsights(
 
   if (batteryEnabled) {
     const businessDays = days.filter((day) => day.day.isBusinessDay)
-    const capacity = battery.capacity * (battery.quantity || 1)
+    // Ciclo equivalente sobre a capacidade útil, a mesma definição do motor e do fluxo de caixa.
+    const capacity = batteryUsableKwh(battery)
     if (businessDays.length > 0 && capacity > 0) {
       let dischargeTotal = 0
       const targetSoc = battery.maxSoc - 2
