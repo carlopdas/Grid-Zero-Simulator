@@ -3,6 +3,7 @@ import { buildYear, getDayBaseLoad } from './calendar'
 import { computeBill } from './bill'
 import { validateInputs } from './validation'
 import { generatorDispatch, generatorFuelLiters, resolveGenerator } from './generator'
+import { batteryUsableKwh } from './finance'
 
 const inside = (hour: number, start: number, end: number) => {
   const center = hour + 0.5
@@ -286,9 +287,9 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
   // Com gerador ligado, ele entra nos dois cenários com sistema (e o nome diz isso); "Sem sistema" fica sem ele.
   const withGenerator = gen.enabled && gen.nominalPower > 0 ? ' + gerador' : ''
   const scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } = {
-    none: { label: 'Sem sistema', annualSavings: 0, monthlySavings: 0, annualBillBefore: baselineBill, annualBillAfter: baselineBill },
-    pvOnly: { label: `Só FV${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill },
-    pvBess: { label: `FV + bateria${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill },
+    none: { label: 'Sem sistema', annualSavings: 0, monthlySavings: 0, annualBillBefore: baselineBill, annualBillAfter: baselineBill, dischargedKwh: 0 },
+    pvOnly: { label: `Só FV${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill, dischargedKwh: discharged },
+    pvBess: { label: `FV + bateria${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill, dischargedKwh: discharged },
   }
   const emptyResults: SimulationResults = {
     hourlyData: selectedDay.hourlyData, days, months,
@@ -301,7 +302,8 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     energyIndependence: totalConsumed > 0 ? (totalConsumed - gridImport) / totalConsumed * 100 : 0,
     potentialExport: flatRows.reduce((s, r) => s + r.gridExport, 0), effectivelyUsed: solarDirect + discharged, gridImport, gridExport: flatRows.reduce((s, r) => s + r.gridExport, 0), economic: annualEconomic,
     sizing: { requiredEnergy: 0, correctedEnergy: 0, batteryCount: 0, requiredPower: 0, totalCapacity: 0, systemVoltage: 0, peakCurrent: 0, warnings: [] },
-    warnings: [], cyclesPerDay: discharged / Math.max(1, inputs.battery.capacity * (inputs.battery.quantity ?? 1)) / calendar.length,
+    // Ciclo equivalente = kWh descarregados ÷ capacidade útil (a mesma definição do fluxo de caixa, lib/finance.ts).
+    warnings: [], cyclesPerDay: batteryUsableKwh(inputs.battery) > 0 ? discharged / batteryUsableKwh(inputs.battery) / calendar.length : 0,
     chargeInputKwh: chargedSolar + chargedGrid, gridChargeShortfallKwh: days.reduce((s, d) => s + d.gridChargeShortfallKwh, 0), scenarios,
   }
   if (includeScenarios) {
@@ -314,7 +316,7 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
       const annualBillBefore = result.months.reduce((sum, month) => sum + month.billBefore.total, 0)
       const annualBillAfter = result.months.reduce((sum, month) => sum + month.billAfter.total, 0)
       const annualSavings = result.months.reduce((sum, month) => sum + month.savings, 0)
-      return { label, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore, annualBillAfter }
+      return { label, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore, annualBillAfter, dischargedKwh: result.dischargedEnergy }
     }
     scenarios.none = toScenario('Sem sistema', noSystem)
     scenarios.pvOnly = toScenario(`Só FV${withGenerator}`, pvOnly)
