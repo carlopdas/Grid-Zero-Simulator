@@ -24,6 +24,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${result.gridChargeShortfallKwh.toFixed(1)} kWh para o alvo.`, 'warning', 'arbitrageDailyLimit')
   if (consumption.weekly?.monthlyMode === 'kwh' && consumption.weekly.monthlyKwh.some((value) => value === 0)) add('zero-month-consumption', 'consumption', 'Há mês com consumo zero no modo kWh.', 'warning', 'monthlyKwh')
   if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
+  if (battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
   if (result?.days?.some((day) => day.stable === false)) add('unstable-soc', 'battery', 'O SOC inicial não estabilizou após as iterações previstas.', 'warning', 'socMode')
   return warnings
 }

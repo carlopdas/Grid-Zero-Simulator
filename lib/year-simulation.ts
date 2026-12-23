@@ -8,9 +8,20 @@ const inside = (hour: number, start: number, end: number) => {
   return start <= end ? center >= start && center < end : center >= start || center < end
 }
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? n : min))
+// Dia simulado com a energia guardada no fim, separada por origem, para passar ao dia seguinte.
+export type DayResultWithSplit = DayResult & { endSolarKwh?: number; endGridKwh?: number }
 const zeroEconomic = (): EconomicResults => ({ dailyGeneration: 0, dailySolarDirectKwh: 0, dailyBatterySolarKwh: 0, dailyBatteryGridKwh: 0, dailyArbitrageChargeKwh: 0, dailyArbitrageDischargeKwh: 0, solarDirectPeakKwh: 0, solarDirectOffPeakKwh: 0, batterySolarPeakKwh: 0, batterySolarOffPeakKwh: 0, solarDirectSavings: 0, batterySolarSavings: 0, peakShavingSavings: 0, arbitrageBenefit: 0, arbitrageCost: 0, arbitrageNetSavings: 0, grossMonthlySavings: 0, monthlySavings: 0, annualSavings: 0, dailySavings: 0, currentMonthlyBill: 0, savingsCapApplied: false, savingsCapPercent: 0, originalPeakDemandKw: 0, reducedPeakDemandKw: 0, demandReductionKw: 0, paybackYears: 0, paybackDiscounted: 0, roi: 0, lcoe: 0, irr: 0, npv: 0, marginalSavingsPerBattery: 0, marginalPaybackYears: 0, isOptimallySized: true, peakDeficitKwh: 0, peakCoveragePercent: 0, gridEnergySaved: 0 })
 
-export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], startSoc: number): DayResult {
+// Estratégias da bateria (item 2 do plano, 23/12/2026), conforme o texto da aba Bateria:
+// - arbitragem desligada ou "solar_only": carrega só com excedente solar e descarrega para autoconsumo a qualquer hora;
+// - "auto_optimization": carrega com excedente solar e pela rede na janela de carga até o SOC alvo no início
+//   da ponta, e descarrega só na ponta;
+// - "arbitrage_only": carrega só pela rede na janela de carga e descarrega só na ponta.
+// A origem da energia guardada (solar ou rede) passa de um dia para o outro (startSplit / endSolarKwh, endGridKwh).
+// A recarga pela rede é distribuída pelas horas da janela de carga que faltam até o início da PRÓXIMA ponta,
+// contando os dias seguintes (windowHoursAfterToday); assim o sol do fim de semana entra antes da rede.
+// Ainda não usa a previsão de sol do próprio dia para reduzir a compra (fica para o item 11, M1).
+export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], startSoc: number, startSplit?: { solar: number; grid: number }, windowHoursAfterToday = 0): DayResultWithSplit {
   const { battery, tariff, generator, analysisMode } = inputs
   const quantity = Math.max(1, battery.quantity ?? 1)
   const capacity = Math.max(0, battery.capacity * quantity)
@@ -19,8 +30,18 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   const maxSoc = battery.maxSoc ?? 100
   let soc = battery.enabled && analysisMode === 'pv-bess' ? clamp(startSoc, minSoc, maxSoc) : 0
   const stableStart = soc
-  let solarStorage = capacity * soc / 100
-  let gridStorage = 0
+  // Sem tarifa não há ponta: a arbitragem não tem o que fazer e a bateria opera em autoconsumo.
+  const arbitrageActive = battery.arbitrageEnabled && tariff.enabled
+  const gridCharging = arbitrageActive && battery.arbitrageStrategy !== 'solar_only'
+  const solarCharging = !(arbitrageActive && battery.arbitrageStrategy === 'arbitrage_only')
+  // Energia de partida sem origem conhecida: conta como rede nas estratégias que compram da rede,
+  // para não virar descarga "solar" que nunca entrou (autoconsumo acima de 100%).
+  const startCell = capacity * soc / 100
+  const splitTotal = startSplit ? Math.max(0, startSplit.solar) + Math.max(0, startSplit.grid) : 0
+  let solarStorage = splitTotal > 0 ? startCell * Math.max(0, startSplit!.solar) / splitTotal : gridCharging ? 0 : startCell
+  let gridStorage = splitTotal > 0 ? startCell * Math.max(0, startSplit!.grid) / splitTotal : gridCharging ? startCell : 0
+  const peakOnlyDischarge = gridCharging
+  const firstPeakHour = Array.from({ length: 24 }, (_, h) => h).find(h => tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end))
   let discharged = 0, shortfall = 0, chargedToday = 0
   const hourlyData: HourlySimulationResult[] = []
   const chargeWindow = Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, battery.chargeWindowStart ?? 21.5, battery.chargeWindowEnd ?? 17.5) && !(tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end)))
@@ -40,18 +61,18 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
     const bessActive = battery.enabled && analysisMode === 'pv-bess'
     const maxChargePower = Math.max(0, battery.chargePower * quantity)
     const maxDischargePower = Math.max(0, battery.dischargePower * quantity)
-    if (bessActive && capacity > 0 && solarExcess > 0) {
+    if (bessActive && capacity > 0 && solarExcess > 0 && solarCharging) {
       chargeSolar = Math.min(solarExcess, maxChargePower, Math.max(0, capacity * (maxSoc - soc) / 100 / eta))
       solarStorage += chargeSolar * eta
       soc += chargeSolar * eta / capacity * 100
       solarExcess -= chargeSolar
     }
-    const shouldDischarge = !battery.arbitrageEnabled || isPeakHour || battery.arbitrageStrategy !== 'arbitrage_only'
-    const availableCellEnergy = battery.arbitrageEnabled && !isPeakHour ? solarStorage : solarStorage + gridStorage
+    const shouldDischarge = !peakOnlyDischarge || isPeakHour
+    const availableCellEnergy = solarStorage + gridStorage
     if (bessActive && remaining > 0 && shouldDischarge && soc > minSoc) {
       discharge = Math.min(remaining, maxDischargePower, capacity * (soc - minSoc) / 100 * eta, availableCellEnergy * eta)
       const cellEnergy = discharge / eta
-      if (battery.arbitrageEnabled && isPeakHour && solarStorage + gridStorage > 0) {
+      if (isPeakHour && solarStorage + gridStorage > 0) {
         dischargeSolar = discharge * solarStorage / (solarStorage + gridStorage)
         dischargeGrid = discharge - dischargeSolar
       } else {
@@ -66,8 +87,8 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
     }
     const inChargeWindow = chargeWindow.includes(hour) || (battery.allowChargeOutsideWindow && !isPeakHour && !dischargeWindow(hour))
     const dailyLimit = battery.arbitrageDailyLimit > 0 ? Math.max(0, battery.arbitrageDailyLimit - chargedToday) : Number.POSITIVE_INFINITY
-    if (bessActive && battery.arbitrageEnabled && inChargeWindow && !isPeakHour && soc < target && capacity > 0) {
-      const remainingHours = Math.max(1, chargeWindow.filter(h => h >= hour).length)
+    if (bessActive && gridCharging && inChargeWindow && !isPeakHour && soc < target && capacity > 0) {
+      const remainingHours = Math.max(1, firstPeakHour !== undefined && hour < firstPeakHour ? chargeWindow.filter(h => h >= hour && h < firstPeakHour).length : chargeWindow.filter(h => h >= hour).length + windowHoursAfterToday)
       const energyNeedInput = Math.max(0, (target - soc) / 100 * capacity) / eta
       const planned = energyNeedInput / remainingHours
       const demandHeadroom = tariff.contractedDemand > 0 ? Math.max(0, tariff.contractedDemand - (load - solarDirect)) : Number.POSITIVE_INFINITY
@@ -76,7 +97,10 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
       gridStorage += chargeGrid * eta
       soc += chargeGrid * eta / capacity * 100
       chargedToday += chargeGrid
-      if (hour === chargeWindow[chargeWindow.length - 1] && soc < target - 1) shortfall += Math.max(0, (target - soc) / 100 * capacity / eta)
+    }
+    // Falta de recarga: medida no fim da hora que antecede a ponta, onde o alvo vale.
+    if (bessActive && gridCharging && firstPeakHour !== undefined && hour === firstPeakHour - 1 && soc < target - 1) {
+      shortfall += Math.max(0, (target - soc) / 100 * capacity / eta)
     }
     if (generator.enabled && remaining > 0) { generatorOutput = Math.min(remaining, generator.nominalPower); remaining -= generatorOutput }
     const gridImport = Math.max(0, remaining) + chargeGrid
@@ -85,23 +109,24 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
     const clippedCurtailed = Math.max(0, clipped - solarDirect - chargeSolar)
     hourlyData.push({ hour, originalGeneration: generated, clippedGeneration: clipped, usefulGeneration: solarDirect, load, curtailed: clippedCurtailed, soc: bessActive ? clamp(soc, minSoc, maxSoc) : 0, socSolar: capacity > 0 ? solarStorage / capacity * 100 : 0, socGrid: capacity > 0 ? gridStorage / capacity * 100 : 0, batteryCharge, batteryChargeSolar: chargeSolar, batteryChargeGrid: chargeGrid, batteryDischarge: discharge, batteryDischargeSolar: dischargeSolar, batteryDischargeGrid: dischargeGrid, generatorOutput, deficit: Math.max(0, remaining), gridExport, gridImport, isPeakHour })
   }
-  const chargeEnd = chargeWindow.at(-1)
-  if (chargeEnd !== undefined && soc < target - 1 && battery.arbitrageEnabled && battery.arbitrageDailyLimit > 0) shortfall = Math.max(shortfall, (target - soc) / 100 * capacity / eta)
-  return { day, hourlyData, startSoc: stableStart, endSoc: clamp(soc, minSoc, maxSoc), gridChargeShortfallKwh: shortfall }
+  if (battery.enabled && analysisMode === 'pv-bess' && gridCharging && firstPeakHour === 0 && stableStart < target - 1) shortfall += Math.max(0, (target - stableStart) / 100 * capacity / eta)
+  return { day, hourlyData, startSoc: stableStart, endSoc: clamp(soc, minSoc, maxSoc), gridChargeShortfallKwh: shortfall, endSolarKwh: solarStorage, endGridKwh: gridStorage }
 }
 
-export function solveStableStart(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[]): { soc: number; iterations: number; stable: boolean } {
+export function solveStableStart(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], windowHoursAfterToday = 0): { soc: number; iterations: number; stable: boolean; split?: { solar: number; grid: number } } {
   const { battery } = inputs
   const minimum = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
   const maximum = battery.maxSoc ?? 100
   if (battery.socMode === 'manual') return { soc: clamp(battery.initialSoc, minimum, maximum), iterations: 0, stable: true }
   let soc = minimum
+  let split: { solar: number; grid: number } | undefined
   for (let iteration = 1; iteration <= 10; iteration++) {
-    const result = simulateDay(inputs, day, load24, gen24, soc)
-    if (Math.abs(result.endSoc - soc) < 0.5) return { soc, iterations: iteration, stable: true }
+    const result = simulateDay(inputs, day, load24, gen24, soc, split, windowHoursAfterToday)
+    if (Math.abs(result.endSoc - soc) < 0.5) return { soc, iterations: iteration, stable: true, split }
     soc = clamp(result.endSoc, minimum, maximum)
+    split = { solar: result.endSolarKwh ?? 0, grid: result.endGridKwh ?? 0 }
   }
-  return { soc, iterations: 10, stable: false }
+  return { soc, iterations: 10, stable: false, split }
 }
 
 function monthlyEnergy(inputs: SimulationInputs, month: number, days: DayInfo[]): number {
@@ -129,13 +154,33 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     const shapeSum = shape.reduce((sum, n) => sum + Math.max(0, n), 0)
     return Array.from({ length: 24 }, (_, hour) => shapeSum > 0 ? total * Math.max(0, shape[hour] ?? 0) / shapeSum : 0)
   }
+  // horas da janela de carga nos dias seguintes até o início da próxima ponta
+  const windowHours = (day: DayInfo, before?: number) => Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, inputs.battery.chargeWindowStart ?? 21.5, inputs.battery.chargeWindowEnd ?? 17.5) && !(inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end)) && (before === undefined || h < before)).length
+  const peakStartOf = (day: DayInfo) => Array.from({ length: 24 }, (_, h) => h).find(h => inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end))
+  const peakStarts = calendar.map(peakStartOf)
+  const fullWindow = calendar.map((day) => windowHours(day))
+  const windowBeforePeak = calendar.map((day, i) => peakStarts[i] === undefined ? 0 : windowHours(day, peakStarts[i]))
+  const anyPeak = peakStarts.some((ps) => ps !== undefined)
+  const lookahead = calendar.map((_, i) => {
+    if (!anyPeak) return 0
+    let total = 0
+    // o ano se repete: depois de 31/12 a próxima ponta é a do primeiro dia útil de janeiro
+    for (let k = 1; k <= calendar.length; k++) {
+      const j = (i + k) % calendar.length
+      if (peakStarts[j] !== undefined) return total + windowBeforePeak[j]
+      total += fullWindow[j]
+    }
+    return total
+  })
   const firstBusinessDay = calendar.find(day => day.month === 0 && day.isBusinessDay) ?? calendar[0]
-  const start = solveStableStart(inputs, firstBusinessDay, makeLoad(firstBusinessDay), makeGeneration(firstBusinessDay))
+  const start = solveStableStart(inputs, firstBusinessDay, makeLoad(firstBusinessDay), makeGeneration(firstBusinessDay), lookahead[calendar.indexOf(firstBusinessDay)])
   let soc = start.soc
-  const days: DayResult[] = calendar.map((day, index) => {
-    const result = simulateDay(inputs, day, makeLoad(day), makeGeneration(day), soc)
+  let split = start.split
+  const days: DayResultWithSplit[] = calendar.map((day, index) => {
+    const result = simulateDay(inputs, day, makeLoad(day), makeGeneration(day), soc, split, lookahead[index])
     if (index === 0) { result.iterations = start.iterations; result.stable = start.stable }
     soc = result.endSoc
+    split = { solar: result.endSolarKwh ?? 0, grid: result.endGridKwh ?? 0 }
     return result
   })
   const months: MonthAgg[] = daysInMonth.map((monthDays, month) => {
