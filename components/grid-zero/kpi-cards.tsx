@@ -18,6 +18,7 @@ import {
   BatteryCharging
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { fmtBRL } from "@/lib/format"
 
 interface KPICardsProps {
   results: SimulationResults
@@ -156,7 +157,7 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
         <KPICard
           title="Energia Gerador"
           value={`${daily(results.generatorEnergy).toFixed(1)} kWh`}
-          subtitle="Média diária do ano"
+          subtitle={(results.generatorFuelCost ?? 0) > 0 ? `Média diária · diesel ${fmtBRL(results.generatorFuelCost)}/ano` : "Média diária do ano"}
           icon={<Fuel className="h-5 w-5" />}
           colorClass="text-generator"
           bgClass="bg-generator/10"
