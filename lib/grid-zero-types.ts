@@ -136,9 +136,19 @@ export interface BatteryConfig {
   allowChargeOutsideWindow?: boolean
 }
 
+// Regra de acionamento do gerador (item 3 do plano): só no horário de ponta, ou em qualquer hora em que falte energia.
+export type GeneratorDispatchMode = 'peak' | 'any_deficit'
+
 export interface GeneratorConfig {
   enabled: boolean
   nominalPower: number
+  // Campos do item 3 do plano (23/12/2026). Opcionais para os projetos salvos antes: sem eles, o motor usa
+  // GENERATOR_DEFAULTS de lib/generator.ts. Modelo em docs/engineering/modelo-gerador.md.
+  dispatchMode?: GeneratorDispatchMode
+  minLoadPercent?: number // potência mínima de operação, % da nominal
+  fuelPricePerLiter?: number // R$/L
+  fuelInterceptLPerHKw?: number // curva de consumo: L/h por kW nominal com o gerador ligado
+  fuelSlopeLPerKwh?: number // curva de consumo: L por kWh entregue
 }
 
 export type GDType = 'GD1' | 'GD2' | 'GD3'
@@ -285,6 +295,8 @@ export interface EconomicResults {
   
   // Legacy (keep for compatibility)
   gridEnergySaved: number
+  generatorEnergySavings?: number // R$/mês de energia da rede que o gerador evitou (ajustado como as outras parcelas)
+  generatorFuelCostMonthly?: number // R$/mês de diesel (o resultado anual tem generatorFuelCost, em R$/ano)
 }
 
 export interface InvestmentConfig {
@@ -320,7 +332,10 @@ export interface MonthAgg {
   month: number; days: number; businessDays: number; load: number; loadPeak: number; loadOffPeak: number
   generationOriginal: number; generationUseful: number; curtailed: number; chargeSolar: number; chargeGrid: number; discharge: number
   importPeak: number; importOffPeak: number; measuredDemandKw: number; measuredDemandNoSystemKw: number
-  billBefore: Bill; billAfter: Bill; savings: number
+  billBefore: Bill; billAfter: Bill
+  billSavings: number // fatura antes − fatura depois (já com a trava de economia)
+  generatorKwh: number; generatorFuelLiters: number; generatorFuelCost: number
+  savings: number // billSavings − generatorFuelCost
 }
 export interface ScenarioResult { label: string; annualSavings: number; monthlySavings: number; annualBillBefore: number; annualBillAfter: number }
 export interface YearResult extends SimulationResults { days: DayResult[]; months: MonthAgg[]; selectedDay: DayResult; warnings: SimWarning[]; cyclesPerDay: number; chargeInputKwh: number; gridChargeShortfallKwh: number; scenarios: { none: ScenarioResult; pvOnly: ScenarioResult; pvBess: ScenarioResult } }
@@ -350,6 +365,11 @@ export interface SimulationResults {
   storedEnergy: number
   dischargedEnergy: number
   generatorEnergy: number
+  generatorFuelLiters?: number // L/ano
+  generatorFuelCost?: number // R$/ano
+  generatorHours?: number // horas ligado no ano
+  generatorStarts?: number // partidas no ano
+  generatorNetSavings?: number // R$/ano: economia com o gerador − economia sem ele, no mesmo modo de análise
   energyIndependence: number
   potentialExport: number
   effectivelyUsed: number
