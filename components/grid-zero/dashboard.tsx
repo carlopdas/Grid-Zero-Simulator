@@ -443,6 +443,7 @@ export function GridZeroDashboard() {
                 consumption={consumption}
                 onChange={handleConsumptionChange}
                 results={results}
+                referenceYear={tariff.referenceYear}
               />
             </motion.div>
           </TabsContent>
