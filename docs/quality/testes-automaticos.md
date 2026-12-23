@@ -9,11 +9,12 @@ usam um cliente comercial fictício (`tests/helpers/fixtures.ts`); nenhum dado r
 | Arquivo | O que garante |
 |---|---|
 | `energy-balance.test.ts` | Nas 8.760 horas de cada cenário (os testes de bateria e de gerador ficam como `skip` nos cenários sem eles): geração = uso direto + carga solar + excedente; carga = uso direto + descarga + gerador + rede; nada negativo; potência do PCS e do gerador respeitada; SOC entre o mínimo efetivo e o máximo e coerente com a energia que entra e sai (η = √eficiência); SOC contínuo entre dias. Tolerância 0,001 kWh. |
-| `reference-dispatch.test.ts` | Nos cenários sem arbitragem, o motor reproduz hora a hora o despacho de uma referência escrita à parte (`tests/helpers/reference.ts`), e a fatura mensal é igual à fórmula de referência Verde A4 aplicada à mesma série. A divisão ponta/fora ponta dessa conferência é a do próprio motor; o calendário da ANEEL é testado à parte (M3). |
+| `reference-dispatch.test.ts` | Nos cenários de autoconsumo (sem arbitragem ou com `solar_only`), o motor reproduz hora a hora o despacho de uma referência escrita à parte (`tests/helpers/reference.ts`), e a fatura mensal é igual à fórmula de referência Verde A4 aplicada à mesma série. A divisão ponta/fora ponta dessa conferência é a do próprio motor; o calendário da ANEEL é testado à parte (M3). |
 | `bill.test.ts` | Demanda faturada, tolerância de 5%, ultrapassagem 2×, tributos por dentro, faturamento mínimo e CIP. |
 | `finance.test.ts` | VPL, TIR (contra Newton-Raphson independente), payback interpolado e degradação dos módulos no fluxo. |
 | `calendar.test.ts` | 365 dias, fins de semana, feriados nacionais fixos, modo de dias úteis fixos, perfil por dia da semana. |
 | `validation.test.ts` | Avisos para dados inválidos ou incompletos. |
+| `battery-dispatch.test.ts` | Estratégias da bateria (`docs/engineering/modelo-bess.md`): autoconsumo ≤ 100% e descarga solar dentro do que entrou de sol; nenhuma hora com descarga e recarga pela rede juntas; SOC no alvo no início da ponta em pelo menos 95% dos dias úteis; sem sol excedente, nenhuma descarga conta como solar; sem tarifa, a arbitragem opera como autoconsumo; mais potência de carga não reduz a economia; `solar_only` não compra da rede; arbitragem só descarrega na ponta; `arbitrage_only` não carrega com sol; falta de recarga medida no início da ponta. |
 | `known-issues.test.ts` | Problemas confirmados na Etapa 1, escritos como o comportamento correto. Marcados `todo`: aparecem no resultado sem reprovar a suíte. Quem corrige o item do plano tira o `todo`, e o teste passa a ser obrigatório. |
 | `regression.test.ts` | Números anuais de cada cenário contra `tests/snapshots/regression.json`. Qualquer mudança reprova; se for intencional, gerar de novo com `GZ_UPDATE_SNAPSHOT=1 pnpm test` e explicar cada número na entrega. |
 
@@ -52,12 +53,11 @@ Decisões em aberto registradas nos testes:
   03/04 e 04/06 contam como dias úteis de ponta. Ligar por padrão ou não é decisão do item 11.
 - C3: ciclo equivalente = kWh descarregados ÷ capacidade útil; o `cyclesPerDay` da tela usa a
   capacidade nominal. O item 4 fixa uma definição única.
-- A1: "mais potência de carga nunca reduz a economia" vale para um despacho que planeja a recarga
-  até o alvo; rever na entrega do item 2 se a regra escolhida não garantir isso.
-- O balanço solar não inclui exportação porque o simulador é Grid Zero; muda com a decisão do item 5.
+- O balanço solar ainda não inclui exportação. Em 23/12/2026 ficou decidido que o simulador também
+  simula a injeção na rede: o item 5 ajusta o balanço e os testes A3.
 
 ## Evidência
 
-Cada entrega guarda a saída de `pnpm test`. Na versão do item 0: 140 testes, 112 aprovados,
-15 pulados (não se aplicam ao cenário), 13 `todo` (todos reprovando como esperado, mostrando os
-problemas da Etapa 1), 0 falhas.
+Cada entrega guarda a saída de `pnpm test`. Na versão do item 2: 150 testes, 127 aprovados,
+15 pulados (não se aplicam ao cenário), 8 `todo` (todos reprovando como esperado, mostrando os
+problemas que faltam: C3, C4, C5, A3, A4, M3 e o achado novo N1), 0 falhas. Na versão do item 0 eram 140 testes e 13 `todo`.

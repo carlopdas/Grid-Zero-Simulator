@@ -1,5 +1,39 @@
 # Histórico de alterações (versão de teste)
 
+## Item 2 do plano: despacho da bateria (23/12/2026)
+
+- `lib/year-simulation.ts`: estratégias explícitas, conforme o texto da aba Bateria
+  (`docs/engineering/modelo-bess.md`). "Otimização Automática" e "Apenas Arbitragem" só descarregam na ponta;
+  "Apenas Arbitragem" não guarda sol; "Apenas Autoconsumo Solar" não compra da rede (A1, A2).
+- A origem da energia guardada (solar ou rede) passa de um dia para o outro, em vez de virar "solar" à
+  meia-noite (C2). `simulateDay` devolve também `endSolarKwh` e `endGridKwh` (tipo `DayResultWithSplit`).
+- A recarga pela rede é distribuída até o início da próxima ponta, contando os dias seguintes, e não
+  mais concentrada às 21–23 h (parte do achado 11; o uso da previsão de sol fica para o item 11).
+- A falta de recarga é medida no fim da hora anterior à ponta, e não mais às 23 h (A5).
+- A energia de partida da bateria, sem origem conhecida, conta como rede nas estratégias que compram da
+  rede (antes podia virar descarga "solar" que nunca entrou). Sem tarifa ligada não há ponta, e a
+  arbitragem opera como autoconsumo, com o aviso novo `arbitrage-without-tariff`. Depois de 31/12 a
+  recarga mira a primeira ponta de janeiro.
+- O "SOC inicial calculado" da aba Bateria muda nos casos com arbitragem: no caso de teste, de 95% para
+  29,5% em `c1` e `c2` (a recarga agora é distribuída até a ponta, então o dia começa mais vazio) e de 95%
+  para 10% em `c3` (sem compra da rede).
+- Testes: C2, A1, A2 e A5 deixaram de ser `todo` e foram para `tests/battery-dispatch.test.ts`; o cenário
+  `c3` passou a ser conferido hora a hora contra a referência independente. Novo `todo` N1 (achado da
+  revisão, já existia antes): no autoconsumo com SOC inicial manual alto, a energia de partida entra como
+  solar (autoconsumo de 100,15% num caso de teste; vale também para `solar_only`). 150 testes, 127 aprovados, 15 pulados, 8 `todo`,
+  0 falhas. `next build` sem erro.
+- Regressão: mudaram só os cenários com arbitragem ligada (os outros sete ficaram iguais):
+  - `c1` (Apenas Arbitragem): economia de R$ 199.472,94 para R$ 199.092,81 por ano. Deixou de guardar o
+    excedente solar do fim de semana (+712,6 kWh cortados e +717,2 kWh comprados da rede), e o autoconsumo caiu de 102,1% (errado)
+    para 83,2%.
+  - `c2` (Otimização Automática, padrão): economia de R$ 196.576,78 para R$ 203.043,59 por ano. Parou de
+    descarregar fora da ponta e recomprar da rede (descarga de 121.670 para 43.207 kWh, ciclos de 1,28 para
+    0,46 por dia, importação na ponta de 559,5 kWh para 0) e guarda o sol do fim de semana; autoconsumo de
+    117,8% (errado) para 86,1%.
+  - `c3` (Apenas Autoconsumo Solar): economia de R$ 196.576,78 para R$ 114.641,38 por ano. Antes fazia
+    arbitragem comprando 128.879 kWh/ano da rede apesar do nome; agora só usa sol e fica igual ao
+    autoconsumo sem arbitragem.
+
 ## Item 1 do plano: motor antigo removido (23/12/2026)
 
 - `lib/simulation-engine.ts` caiu de 910 para 87 linhas. Saíram `runGridZeroSimulation`, `calculateEconomics`,
