@@ -65,9 +65,10 @@ export function SimulationTab({ data, isRunning, tariff, months = [], inputs, pr
     chargeSolar: acc.chargeSolar + row.batteryChargeSolar,
     chargeGrid: acc.chargeGrid + row.batteryChargeGrid,
     discharge: acc.discharge + row.batteryDischarge,
+    generator: acc.generator + row.generatorOutput,
     gridImport: acc.gridImport + row.gridImport,
     cost: acc.cost + row.gridImport * (row.isPeakHour ? tariff.peakRate : tariff.offPeakRate),
-  }), { generation: 0, useful: 0, load: 0, curtailed: 0, chargeSolar: 0, chargeGrid: 0, discharge: 0, gridImport: 0, cost: 0 })
+  }), { generation: 0, useful: 0, load: 0, curtailed: 0, chargeSolar: 0, chargeGrid: 0, discharge: 0, generator: 0, gridImport: 0, cost: 0 })
 
   const exportExcel = async () => {
     setExporting(true)
@@ -86,12 +87,12 @@ export function SimulationTab({ data, isRunning, tariff, months = [], inputs, pr
       }
       const hourlyRows: Record<string, string | number>[] = exportData.map((row) => {
         const rate = row.isPeakHour ? tariff.peakRate : tariff.offPeakRate
-        return { Hora: `${String(row.hour).padStart(2, '0')}:00`, Posto: row.isPeakHour ? 'P' : 'FP', 'Carga (kWh)': row.load, 'Solar original (kWh)': row.originalGeneration, 'Solar útil (kWh)': row.usefulGeneration, 'Curtailment (kWh)': row.curtailed, 'Carga bateria solar (kWh)': row.batteryChargeSolar, 'Carga bateria rede (kWh)': row.batteryChargeGrid, 'Descarga (kWh)': row.batteryDischarge, 'SOC (%)': row.soc, 'Importação (kWh)': row.gridImport, 'Tarifa (R$/kWh)': rate, 'Custo (R$)': row.gridImport * rate }
+        return { Hora: `${String(row.hour).padStart(2, '0')}:00`, Posto: row.isPeakHour ? 'P' : 'FP', 'Carga (kWh)': row.load, 'Solar original (kWh)': row.originalGeneration, 'Solar útil (kWh)': row.usefulGeneration, 'Curtailment (kWh)': row.curtailed, 'Carga bateria solar (kWh)': row.batteryChargeSolar, 'Carga bateria rede (kWh)': row.batteryChargeGrid, 'Descarga (kWh)': row.batteryDischarge, 'Gerador (kWh)': row.generatorOutput, 'SOC (%)': row.soc, 'Importação (kWh)': row.gridImport, 'Tarifa (R$/kWh)': rate, 'Custo (R$)': row.gridImport * rate }
       })
-      hourlyRows.push({ Hora: 'TOTAL', Posto: '', 'Carga (kWh)': exportTotals.load, 'Solar original (kWh)': exportTotals.generation, 'Solar útil (kWh)': exportTotals.useful, 'Curtailment (kWh)': exportTotals.curtailed, 'Carga bateria solar (kWh)': exportTotals.chargeSolar, 'Carga bateria rede (kWh)': exportTotals.chargeGrid, 'Descarga (kWh)': exportTotals.discharge, 'SOC (%)': '', 'Importação (kWh)': exportTotals.gridImport, 'Tarifa (R$/kWh)': '', 'Custo (R$)': exportTotals.cost })
+      hourlyRows.push({ Hora: 'TOTAL', Posto: '', 'Carga (kWh)': exportTotals.load, 'Solar original (kWh)': exportTotals.generation, 'Solar útil (kWh)': exportTotals.useful, 'Curtailment (kWh)': exportTotals.curtailed, 'Carga bateria solar (kWh)': exportTotals.chargeSolar, 'Carga bateria rede (kWh)': exportTotals.chargeGrid, 'Descarga (kWh)': exportTotals.discharge, 'Gerador (kWh)': exportTotals.generator, 'SOC (%)': '', 'Importação (kWh)': exportTotals.gridImport, 'Tarifa (R$/kWh)': '', 'Custo (R$)': exportTotals.cost })
       const dayLabel = selectedDay?.day.date ? selectedDay.day.date.slice(8, 10) + '-' + selectedDay.day.date.slice(5, 7) : new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }).replace('/', '-')
       addSheet(`Dia ${dayLabel}`, hourlyRows)
-      addSheet('Resumo mensal', months.map((month) => ({ Mês: month.month + 1, Dias: month.days, 'Dias úteis': month.businessDays, 'Carga (kWh)': month.load, 'Geração FV (kWh)': month.generationOriginal, 'Importação ponta (kWh)': month.importPeak, 'Importação fora ponta (kWh)': month.importOffPeak, 'Fatura antes (R$)': month.billBefore.total, 'Fatura depois (R$)': month.billAfter.total, 'Economia (R$)': month.savings })))
+      addSheet('Resumo mensal', months.map((month) => ({ Mês: month.month + 1, Dias: month.days, 'Dias úteis': month.businessDays, 'Carga (kWh)': month.load, 'Geração FV (kWh)': month.generationOriginal, 'Importação ponta (kWh)': month.importPeak, 'Importação fora ponta (kWh)': month.importOffPeak, 'Fatura antes (R$)': month.billBefore.total, 'Fatura depois (R$)': month.billAfter.total, 'Economia na fatura (R$)': month.billSavings, 'Gerador (kWh)': month.generatorKwh, 'Diesel (L)': month.generatorFuelLiters, 'Diesel (R$)': month.generatorFuelCost, 'Economia (R$)': month.savings })))
       addSheet('Entradas', inputs ? [{ Projeto: projectName, 'Modo de análise': inputs.analysisMode, Consumo: inputs.consumption.annualConsumption, 'Potência FV (kWp)': inputs.generation.installedPower, 'Bateria (kWh)': inputs.battery.enabled ? inputs.battery.capacity * (inputs.battery.quantity ?? 1) : 0, 'Tarifa ponta': tariff.peakRate, 'Tarifa fora ponta': tariff.offPeakRate }] : [])
       const buffer = await workbook.xlsx.writeBuffer()
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
