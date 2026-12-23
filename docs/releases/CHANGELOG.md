@@ -1,5 +1,56 @@
 # Histórico de alterações (versão de teste)
 
+## Item 5 do plano: Grid Zero e injeção na rede (23/12/2026)
+
+- Novo campo "Operação com a rede" na aba Tarifa: Grid Zero (padrão; a sobra solar depois da bateria é
+  cortada) ou com injeção na rede (a sobra vai para a rede e vira crédito). O despacho é o mesmo nos dois;
+  só muda o destino da sobra, e a bateria não injeta. Projetos antigos ficam em Grid Zero. Modelo em
+  `docs/engineering/modelo-injecao.md`.
+- A3: em Grid Zero a sobra deixou de contar ao mesmo tempo como exportação e como corte, e não há mais
+  Fio B sem injeção (no caso de teste `g`, GD II, eram R$ 1.553,10/ano cobrados sem crédito nenhum). A
+  exportação de todos os cenários em Grid Zero passou a zero.
+- Créditos (Lei 14.300/2022, art. 12 e 13): por mês, a injeção abate o consumo do mesmo posto, depois o do
+  outro posto pela relação das TE (campos novos TE ponta e TE fora ponta) e passa o resto aos meses
+  seguintes, num ano típico em que janeiro herda o saldo de dezembro. O crédito que sobra no ano aparece
+  no aviso `credits-unused`.
+- Fio B (art. 27): parcela da TUSD Fio B sobre a energia compensada pelo tipo de GD e pelo ano simulado
+  (GD II: 60% em 2026, até 90% em 2028 e 100% de 2029 em diante como premissa; GD I: 0%; GD III: 100%), no
+  lugar da tabela antiga, que cobrava 16,2% em 2026 e usava o ano do relógio. TUSD Fio B ponta e fora ponta
+  separadas e campo para informar outra parcela (0% a 100%). A data do pedido de acesso passa a dar GD I até
+  07/01/2023 (antes, 07/01/2022) e GD II depois. Avisos novos: `fio-b-missing`, `fio-b-peak-missing`,
+  `gd1-without-date`, `gd3-partial`, `credit-te-missing`, `credits-unused` e `fio-b-rises` (o fluxo de caixa
+  repete a parcela do Fio B do ano simulado).
+- Projetos salvos antes deste item gravavam o tipo de GD com o sentido antigo ("GD II" era o que a lei
+  chama de GD I, e "GD III", o que ela chama de GD II). Ao abrir, importar ou salvar, o tipo é refeito pela
+  data do pedido ou, sem data, pelo sentido antigo; sem isso, um projeto de 2025 com injeção pagaria 100%
+  do Fio B em vez de 60%.
+- A4: o indicador `clippingLoss` soma a energia cortada pelo limite do inversor (antes era sempre zero);
+  aparece no cartão de energia cortada e no fluxo de energia. No caso de teste `e`, 9.515,6 kWh/ano.
+- N1: no autoconsumo do ano, a energia solar guardada antes do início (SOC inicial) e não reposta no fim
+  sai da conta, e o autoconsumo não passa mais de 100% com SOC inicial manual alto.
+- Telas: aba Tarifa com o seletor e, no modo com injeção, a Lei 14.300, o tipo de GD, a parcela do Fio B,
+  as duas TUSD Fio B e as duas TE; cartão "Injeção na rede" no lugar de "Energia Curtailed" no modo com
+  injeção; fluxo de energia com as ligações de injeção e de corte do inversor; Análise Econômica com a
+  parcela dos créditos (consumo abatido menos Fio B) na cascata e nas duas listas; Comparativo de Cenários
+  com as barras de injeção e de corte do inversor (o rótulo "Geração pós-clipping" mostrava a geração antes
+  do inversor); relatório com a injeção no lugar do corte e, no JSON, injeção, energia compensada, Fio B e
+  corte do inversor. Saiu a variável sem uso
+  `clippingLimit` (achado 21).
+- Testes: A3, A4 e N1 deixaram de ser `todo` e foram para `tests/grid-injection.test.ts` e
+  `tests/bill.test.ts`, com a fatura com créditos conferida mês a mês contra uma conta escrita à parte.
+  Cenários novos `h`, `h2` e `h3` (com injeção). `tsconfig.test.json` passou a incluir os tipos do
+  navegador (`dom`), para os testes abrirem um projeto antigo por `withDefaults`. A conferência da fatura contra a referência passou a
+  valer para todos os cenários em Grid Zero, inclusive `g`. 270 testes, 233 aprovados, 36 pulados, 1
+  `todo` (M3), 0 falhas. `next build` sem erro.
+- Regressão: em todos os cenários antigos `gridExport` foi a zero (era igual ao corte). Além disso, mudaram:
+  - `g`: fatura do ano de R$ 340.456,77 para R$ 338.903,66 e economia de R$ 104.167,23 para R$ 105.720,34
+    (o Fio B indevido saiu; fica igual ao cenário `a`).
+  - `f1` (SOC inicial manual 100%): autoconsumo de 85,250% para 85,192%, igual ao de `b` (N1).
+  - Novos: `h` (250 kWp só FV com injeção, GD II): economia de R$ 205.122,93 por ano, 82.531 kWh injetados
+    e R$ 4.951,88 de Fio B; `h2` (600 kWp): R$ 346.485,77, com 369.375 kWh de crédito sobrando por ano;
+    `h3` (250 kWp + bateria com injeção): R$ 205.327,09, só R$ 204,16 a mais que sem a bateria. Os três
+    têm o aviso `fio-b-rises`.
+
 ## Item 4 do plano: fluxo de caixa único (23/12/2026)
 
 - `lib/finance.ts`: um fluxo só (`buildCashFlow`, montado por cenário em `buildScenarioFinance`), com
