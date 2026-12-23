@@ -16,6 +16,7 @@ import { TariffInputs } from "./tariff-inputs"
 import { AnalysisModeSelector } from "./analysis-mode"
 import { EnergyChart } from "./energy-chart"
 import { BatteryChart } from "./battery-chart"
+import { EnergyFlow } from "./energy-flow"
 import { KPICards } from "./kpi-cards"
 import { ComparisonChart } from "./comparison-chart"
 import { MonthlyChart } from "./monthly-chart"
@@ -553,6 +554,11 @@ export function GridZeroDashboard() {
                   />
                 )}
               </div>
+              <EnergyFlow
+                days={results.days ?? []}
+                selectedDay={selectedDay}
+                capacityKwh={battery.capacity * (battery.quantity ?? 1)}
+              />
               <ComparisonChart results={results} />
               <MonthlyChart 
                 results={results} 
