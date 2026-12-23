@@ -1,5 +1,40 @@
 # Histórico de alterações (versão de teste)
 
+## Item 7 do plano: relatório (23/12/2026)
+
+- C6: o cartão "Dimensionamento BESS" mostrava energia requerida, corrigida, capacidade e potência sempre em
+  0,0, e o quadro "Sistema Otimizado Economicamente" aparecia sempre, porque não havia análise marginal. Os
+  dois saíram, junto com os campos `sizing`, `isOptimallySized`, `marginalSavingsPerBattery` e
+  `marginalPaybackYears`. No lugar, o cartão "Bateria e horário de ponta" mostra só valores da simulação:
+  capacidade do banco (nominal e útil), potência de descarga, energia descarregada no ano e ciclos
+  equivalentes (kWh descarregados ÷ capacidade útil, a mesma conta do fluxo de caixa).
+- Cobertura da ponta: era 1 − importação do ano ÷ consumo do ano e aparecia como "da demanda no horário
+  ponta"; agora é a parte do consumo no horário de ponta que não veio da rede. No caso de teste `b` (250 kWp
+  e bateria de 260 kWh só com carga solar), o relatório dizia 61,9% e o valor da ponta é 8,5%: a bateria
+  esvazia antes da ponta. O déficit da ponta era a importação do ano na ponta com rótulo "kWh/dia"; agora
+  aparece como kWh/ano. Campo novo `peakLoadKwh` (consumo do ano na ponta). Sem tarifa ligada não há
+  horário de ponta: o cartão da bateria diz isso, e sem bateria o relatório não mostra a ponta. Com
+  arbitragem, o texto avisa que parte da energia da bateria foi carregada da rede fora da ponta.
+- Geração, consumo, corte ou injeção, energia da bateria e energia evitada da rede do ano aparecem em
+  kWh/ano (antes, "kWh/dia" ou "kWh" para totais do ano), e os valores em R$ com vírgula e dois decimais. "Energia Curtailed" passou a "Energia cortada", "Peak Shaving" a "Economia na demanda",
+  o subtítulo "Relatório de Dimensionamento e Análise" a "Relatório de Simulação e Análise" e o rodapé
+  "BESS Sizing Platform" a "Grid-Zero Sizing Platform". A bateria ligada fora do modo "Fotovoltaico + BESS"
+  aparece como "fora desta análise" (no JSON, `usadaNaSimulacao: false`), e uma quantidade 0 aparece como 1
+  unidade, como no motor. Sem capacidade útil, os ciclos aparecem como "—". Sem a tarifa ligada, a linha
+  "Redução estimada da fatura" (que mostrava R$ 0/mês) diz que a redução não é calculada.
+- Observações que o relatório lista (`lib/insights.ts`, as mesmas do painel): "Curtailment alto" passou a
+  "Corte alto da geração", e a energia do gerador e a energia cortada em "Potencial para baterias"
+  aparecem em kWh/ano (antes "kWh" e "kWh curtailed"). Nos avisos que o relatório também lista
+  (`lib/validation.ts`), a falta de carga pela rede passou de "faltaram 23243.4 kWh para o alvo" a
+  "faltaram 23.243,4 kWh no ano para chegar ao SOC alvo", a geração específica ganhou separador de milhar e
+  os créditos que sobram aparecem em kWh/ano.
+- O JSON exportado perdeu o `dimensionamento` zerado e ganhou `unidades`, `ponta` e, quando a bateria entra
+  na simulação, capacidade útil, potência de descarga, energia descarregada e ciclos; `energiaCurtailed` e
+  `peakShaving` passaram a `energiaCortada` e `economiaDemanda`. A `geracaoDiaria`, que era a soma do perfil
+  horário (só a forma da curva; com a geração informada por mês, não acompanhava a geração simulada),
+  passou a `geracaoMediaDiaria`, a geração do ano simulado ÷ dias. Os números saem de `lib/report.ts`.
+- Nenhum número do teste de regressão mudou.
+
 ## Item 6 do plano: consumo (23/12/2026)
 
 - C1: no estado inicial, a primeira edição no consumo criava o modo kWh por mês com 100 kWh/dia fixos, e
