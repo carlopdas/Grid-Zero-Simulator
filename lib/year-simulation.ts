@@ -1,4 +1,4 @@
-import type { AnalysisMode, DayInfo, DayResult, EconomicResults, HourlySimulationResult, MonthAgg, ScenarioResult, SimulationInputs, SimulationResults, YearResult } from './grid-zero-types'
+import type { AnalysisMode, DayInfo, DayResult, EconomicResults, GridMode, HourlySimulationResult, MonthAgg, ScenarioResult, SimulationInputs, SimulationResults, TariffConfig, YearResult } from './grid-zero-types'
 import { buildYear, getDayBaseLoad } from './calendar'
 import { computeBill } from './bill'
 import { validateInputs } from './validation'
@@ -11,7 +11,8 @@ const inside = (hour: number, start: number, end: number) => {
 }
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(n) ? n : min))
 // Dia simulado com a energia guardada no fim, separada por origem, para passar ao dia seguinte.
-export type DayResultWithSplit = DayResult & { endSolarKwh?: number; endGridKwh?: number }
+// startSolarKwh: energia de origem solar guardada no início do dia (para o autoconsumo do ano, achado N1).
+export type DayResultWithSplit = DayResult & { endSolarKwh?: number; endGridKwh?: number; startSolarKwh?: number }
 const zeroEconomic = (): EconomicResults => ({ dailyGeneration: 0, dailySolarDirectKwh: 0, dailyBatterySolarKwh: 0, dailyBatteryGridKwh: 0, dailyArbitrageChargeKwh: 0, dailyArbitrageDischargeKwh: 0, solarDirectPeakKwh: 0, solarDirectOffPeakKwh: 0, batterySolarPeakKwh: 0, batterySolarOffPeakKwh: 0, solarDirectSavings: 0, batterySolarSavings: 0, peakShavingSavings: 0, arbitrageBenefit: 0, arbitrageCost: 0, arbitrageNetSavings: 0, grossMonthlySavings: 0, monthlySavings: 0, annualSavings: 0, dailySavings: 0, currentMonthlyBill: 0, savingsCapApplied: false, savingsCapPercent: 0, originalPeakDemandKw: 0, reducedPeakDemandKw: 0, demandReductionKw: 0, paybackYears: 0, paybackDiscounted: 0, roi: 0, lcoe: 0, irr: 0, npv: 0, marginalSavingsPerBattery: 0, marginalPaybackYears: 0, isOptimallySized: true, peakDeficitKwh: 0, peakCoveragePercent: 0, gridEnergySaved: 0 })
 
 // Estratégias da bateria (item 2 do plano, 23/12/2026), conforme o texto da aba Bateria:
@@ -46,7 +47,10 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   const splitTotal = startSplit ? Math.max(0, startSplit.solar) + Math.max(0, startSplit.grid) : 0
   let solarStorage = splitTotal > 0 ? startCell * Math.max(0, startSplit!.solar) / splitTotal : gridCharging ? 0 : startCell
   let gridStorage = splitTotal > 0 ? startCell * Math.max(0, startSplit!.grid) / splitTotal : gridCharging ? startCell : 0
+  const startSolarKwh = solarStorage
   const peakOnlyDischarge = gridCharging
+  // Sobra solar depois da bateria (item 5): em Grid Zero é cortada; com injeção vai para a rede e vira crédito.
+  const injection = tariff.gridMode === 'net-metering'
   const firstPeakHour = Array.from({ length: 24 }, (_, h) => h).find(h => tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end))
   let discharged = 0, shortfall = 0, chargedToday = 0
   const hourlyData: HourlySimulationResult[] = []
@@ -56,7 +60,6 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   for (let hour = 0; hour < 24; hour++) {
     const load = day.operates ? Math.max(0, load24[hour] ?? 0) : 0
     const generated = analysisMode === 'load-only' ? 0 : Math.max(0, gen24[hour] ?? 0)
-    const clippingLimit = battery.enabled ? undefined : undefined
     const inverterLimit = inputs.generation.inverterAcPowerKw && inputs.generation.inverterAcPowerKw > 0 ? inputs.generation.inverterAcPowerKw : inputs.generation.installedPower * inputs.windowClipping / 100
     const clipped = Math.min(generated, Math.max(0, inverterLimit))
     const isPeakHour = Boolean(tariff.enabled && day.isBusinessDay && inside(hour, tariff.peakHours.start, tariff.peakHours.end))
@@ -111,13 +114,14 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
     generatorOutput = generatorDispatch(gen, remaining, isPeakHour)
     remaining -= generatorOutput
     const gridImport = Math.max(0, remaining) + chargeGrid
-    const gridExport = Math.max(0, solarExcess)
+    const surplus = Math.max(0, solarExcess)
+    const gridExport = injection ? surplus : 0
     const batteryCharge = chargeSolar + chargeGrid
-    const clippedCurtailed = Math.max(0, clipped - solarDirect - chargeSolar)
-    hourlyData.push({ hour, originalGeneration: generated, clippedGeneration: clipped, usefulGeneration: solarDirect, load, curtailed: clippedCurtailed, soc: bessActive ? clamp(soc, minSoc, maxSoc) : 0, socSolar: capacity > 0 ? solarStorage / capacity * 100 : 0, socGrid: capacity > 0 ? gridStorage / capacity * 100 : 0, batteryCharge, batteryChargeSolar: chargeSolar, batteryChargeGrid: chargeGrid, batteryDischarge: discharge, batteryDischargeSolar: dischargeSolar, batteryDischargeGrid: dischargeGrid, generatorOutput, deficit: Math.max(0, remaining), gridExport, gridImport, isPeakHour })
+    const curtailed = injection ? 0 : surplus
+    hourlyData.push({ hour, originalGeneration: generated, clippedGeneration: clipped, usefulGeneration: solarDirect, load, curtailed, soc: bessActive ? clamp(soc, minSoc, maxSoc) : 0, socSolar: capacity > 0 ? solarStorage / capacity * 100 : 0, socGrid: capacity > 0 ? gridStorage / capacity * 100 : 0, batteryCharge, batteryChargeSolar: chargeSolar, batteryChargeGrid: chargeGrid, batteryDischarge: discharge, batteryDischargeSolar: dischargeSolar, batteryDischargeGrid: dischargeGrid, generatorOutput, deficit: Math.max(0, remaining), gridExport, gridImport, isPeakHour })
   }
   if (battery.enabled && analysisMode === 'pv-bess' && gridCharging && firstPeakHour === 0 && stableStart < target - 1) shortfall += Math.max(0, (target - stableStart) / 100 * capacity / eta)
-  return { day, hourlyData, startSoc: stableStart, endSoc: clamp(soc, minSoc, maxSoc), gridChargeShortfallKwh: shortfall, endSolarKwh: solarStorage, endGridKwh: gridStorage }
+  return { day, hourlyData, startSoc: stableStart, endSoc: clamp(soc, minSoc, maxSoc), gridChargeShortfallKwh: shortfall, endSolarKwh: solarStorage, endGridKwh: gridStorage, startSolarKwh }
 }
 
 export function solveStableStart(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], windowHoursAfterToday = 0): { soc: number; iterations: number; stable: boolean; split?: { solar: number; grid: number } } {
@@ -151,6 +155,61 @@ function countStarts(rows: HourlySimulationResult[]): number {
   return starts === 0 && on.some(Boolean) ? 1 : starts
 }
 function scenarioLabel(mode: AnalysisMode): string { return mode === 'load-only' ? 'Sem sistema' : mode === 'pv-only' ? 'Só FV' : 'FV + bateria' }
+
+// Créditos de energia injetada (item 5; Lei 14.300/2022, art. 12 e 13). Cada mês, a energia injetada num posto
+// abate primeiro o consumo do mesmo posto; a sobra abate o outro posto pela relação das tarifas de energia (TE)
+// dos dois postos, e o que ainda sobra fica como crédito para os meses seguintes.
+export interface CreditFactors { offPeakToPeak: number; peakToOffPeak: number; fromTe: boolean }
+export function creditFactors(tariff: TariffConfig): CreditFactors {
+  const tePeak = tariff.tePeak ?? 0
+  const teOffPeak = tariff.teOffPeak ?? 0
+  if (tePeak > 0 && teOffPeak > 0) return { offPeakToPeak: teOffPeak / tePeak, peakToOffPeak: tePeak / teOffPeak, fromTe: true }
+  // Sem as TE por posto: da fora ponta para a ponta usa a relação das tarifas totais, que dá menos crédito do
+  // que a das TE; da ponta para a fora ponta, 1 para 1. O aviso credit-te-missing pede as TE.
+  const ratio = tariff.peakRate > 0 ? Math.min(1, Math.max(0, tariff.offPeakRate / tariff.peakRate)) : 1
+  return { offPeakToPeak: ratio, peakToOffPeak: 1, fromTe: false }
+}
+export interface CreditMonthInput { importPeak: number; importOffPeak: number; exportPeak: number; exportOffPeak: number }
+export interface CreditMonthResult { compensatedPeak: number; compensatedOffPeak: number; crossKwh: number; balancePeak: number; balanceOffPeak: number }
+export function compensateMonths(months: CreditMonthInput[], factors: CreditFactors, start = { peak: 0, offPeak: 0 }): CreditMonthResult[] {
+  let balancePeak = Math.max(0, start.peak), balanceOffPeak = Math.max(0, start.offPeak)
+  return months.map((m) => {
+    let creditPeak = balancePeak + Math.max(0, m.exportPeak)
+    let creditOffPeak = balanceOffPeak + Math.max(0, m.exportOffPeak)
+    let compensatedPeak = Math.min(Math.max(0, m.importPeak), creditPeak)
+    creditPeak -= compensatedPeak
+    let compensatedOffPeak = Math.min(Math.max(0, m.importOffPeak), creditOffPeak)
+    creditOffPeak -= compensatedOffPeak
+    let crossKwh = 0
+    const missingPeak = Math.max(0, m.importPeak) - compensatedPeak
+    if (missingPeak > 0 && creditOffPeak > 0 && factors.offPeakToPeak > 0) {
+      const used = Math.min(creditOffPeak, missingPeak / factors.offPeakToPeak)
+      creditOffPeak -= used
+      compensatedPeak += used * factors.offPeakToPeak
+      crossKwh += used * factors.offPeakToPeak
+    }
+    const missingOffPeak = Math.max(0, m.importOffPeak) - compensatedOffPeak
+    if (missingOffPeak > 0 && creditPeak > 0 && factors.peakToOffPeak > 0) {
+      const used = Math.min(creditPeak, missingOffPeak / factors.peakToOffPeak)
+      creditPeak -= used
+      compensatedOffPeak += used * factors.peakToOffPeak
+      crossKwh += used * factors.peakToOffPeak
+    }
+    balancePeak = creditPeak
+    balanceOffPeak = creditOffPeak
+    return { compensatedPeak, compensatedOffPeak, crossKwh, balancePeak, balanceOffPeak }
+  })
+}
+// Ano típico: o ano se repete, então janeiro começa com os créditos que sobram em dezembro de uma primeira volta.
+export function compensateYear(months: CreditMonthInput[], factors: CreditFactors): { months: CreditMonthResult[]; start: { peak: number; offPeak: number }; unusedKwh: number } {
+  const first = compensateMonths(months, factors)
+  const last = first.at(-1)
+  const start = { peak: last?.balancePeak ?? 0, offPeak: last?.balanceOffPeak ?? 0 }
+  const result = compensateMonths(months, factors, start)
+  const end = result.at(-1)
+  const unusedKwh = Math.max(0, (end?.balancePeak ?? 0) + (end?.balanceOffPeak ?? 0) - start.peak - start.offPeak)
+  return { months: result, start, unusedKwh }
+}
 
 export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.referenceYear ?? new Date().getFullYear(), includeScenarios = true): YearResult {
   const calendar = buildYear(year, inputs.tariff, inputs.consumption)
@@ -198,29 +257,42 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     split = { solar: result.endSolarKwh ?? 0, grid: result.endGridKwh ?? 0 }
     return result
   })
+  const gridMode: GridMode = inputs.tariff.gridMode === 'net-metering' ? 'net-metering' : 'zero-export'
+  const rowsByMonth = daysInMonth.map((_, month) => days.filter(result => result.day.month === month).flatMap(result => result.hourlyData))
+  const sumRows = (rows: HourlySimulationResult[], pick: (row: HourlySimulationResult) => number) => rows.reduce((s, row) => s + pick(row), 0)
+  const energyByMonth = rowsByMonth.map((rows) => ({
+    importPeak: sumRows(rows, (row) => row.isPeakHour ? row.gridImport : 0),
+    importOffPeak: sumRows(rows, (row) => !row.isPeakHour ? row.gridImport : 0),
+    exportPeak: sumRows(rows, (row) => row.isPeakHour ? row.gridExport : 0),
+    exportOffPeak: sumRows(rows, (row) => !row.isPeakHour ? row.gridExport : 0),
+  }))
+  const factors = creditFactors(inputs.tariff)
+  const credits = gridMode === 'net-metering' ? compensateYear(energyByMonth, factors) : null
   const months: MonthAgg[] = daysInMonth.map((monthDays, month) => {
-    const dayResults = days.filter(result => result.day.month === month)
-    const rows = dayResults.flatMap(result => result.hourlyData)
-    const load = rows.reduce((s, row) => s + row.load, 0)
-    const loadPeak = rows.reduce((s, row) => s + (row.isPeakHour ? row.load : 0), 0)
+    const rows = rowsByMonth[month]
+    const { importPeak, importOffPeak, exportPeak, exportOffPeak } = energyByMonth[month]
+    const load = sumRows(rows, (row) => row.load)
+    const loadPeak = sumRows(rows, (row) => row.isPeakHour ? row.load : 0)
     const loadOffPeak = load - loadPeak
-    const importPeak = rows.reduce((s, row) => s + (row.isPeakHour ? row.gridImport : 0), 0)
-    const importOffPeak = rows.reduce((s, row) => s + (!row.isPeakHour ? row.gridImport : 0), 0)
     const measuredDemandKw = rows.reduce((max, row) => Math.max(max, row.gridImport), 0)
     const measuredDemandNoSystemKw = rows.reduce((max, row) => Math.max(max, row.load), 0)
-    const generationOriginal = rows.reduce((s, row) => s + row.originalGeneration, 0)
-    const generationUseful = rows.reduce((s, row) => s + row.usefulGeneration, 0)
-    const curtailed = rows.reduce((s, row) => s + row.curtailed, 0)
-    const chargeSolar = rows.reduce((s, row) => s + row.batteryChargeSolar, 0)
-    const chargeGrid = rows.reduce((s, row) => s + row.batteryChargeGrid, 0)
-    const discharge = rows.reduce((s, row) => s + row.batteryDischarge, 0)
-    const compensatedKwh = rows.reduce((sum, row) => sum + row.gridExport, 0)
-    const before = computeBill({ importPeak: loadPeak, importOffPeak: loadOffPeak, measuredDemandKw: measuredDemandNoSystemKw, compensatedKwh: 0 }, inputs.tariff)
-    const after = computeBill({ importPeak, importOffPeak, measuredDemandKw, compensatedKwh }, inputs.tariff)
-    const generatorKwh = rows.reduce((s, row) => s + row.generatorOutput, 0)
+    const generationOriginal = sumRows(rows, (row) => row.originalGeneration)
+    const generationUseful = sumRows(rows, (row) => row.usefulGeneration)
+    const curtailed = sumRows(rows, (row) => row.curtailed)
+    const clippingLoss = sumRows(rows, (row) => row.originalGeneration - row.clippedGeneration)
+    const chargeSolar = sumRows(rows, (row) => row.batteryChargeSolar)
+    const chargeGrid = sumRows(rows, (row) => row.batteryChargeGrid)
+    const discharge = sumRows(rows, (row) => row.batteryDischarge)
+    const credit = credits?.months[month]
+    const compensatedPeak = credit?.compensatedPeak ?? 0
+    const compensatedOffPeak = credit?.compensatedOffPeak ?? 0
+    const before = computeBill({ importPeak: loadPeak, importOffPeak: loadOffPeak, measuredDemandKw: measuredDemandNoSystemKw }, inputs.tariff, year)
+    const after = computeBill({ importPeak, importOffPeak, measuredDemandKw, compensatedPeak, compensatedOffPeak }, inputs.tariff, year)
+    const generatorKwh = sumRows(rows, (row) => row.generatorOutput)
     const generatorLiters = rows.reduce((s, row) => s + generatorFuelLiters(gen, row.generatorOutput), 0)
     const billSavings = before.total - after.total
-    return { month, days: monthDays.length, businessDays: monthDays.filter(day => day.isBusinessDay).length, load, loadPeak, loadOffPeak, generationOriginal, generationUseful, curtailed, chargeSolar, chargeGrid, discharge, importPeak, importOffPeak, measuredDemandKw, measuredDemandNoSystemKw, billBefore: before, billAfter: after, billSavings, generatorKwh, generatorFuelLiters: generatorLiters, generatorFuelCost: generatorLiters * gen.fuelPricePerLiter, savings: billSavings }
+    return { month, days: monthDays.length, businessDays: monthDays.filter(day => day.isBusinessDay).length, load, loadPeak, loadOffPeak, generationOriginal, generationUseful, curtailed, chargeSolar, chargeGrid, discharge, importPeak, importOffPeak, measuredDemandKw, measuredDemandNoSystemKw, billBefore: before, billAfter: after, billSavings, generatorKwh, generatorFuelLiters: generatorLiters, generatorFuelCost: generatorLiters * gen.fuelPricePerLiter, savings: billSavings,
+      clippingLoss, exportPeak, exportOffPeak, compensatedPeak, compensatedOffPeak, creditBalanceKwh: (credit?.balancePeak ?? 0) + (credit?.balanceOffPeak ?? 0) }
   })
   const selectedDay = days[0]
   const flatRows = days.flatMap(day => day.hourlyData)
@@ -233,6 +305,19 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
   const chargedGrid = flatRows.reduce((s, row) => s + row.batteryChargeGrid, 0)
   const discharged = flatRows.reduce((s, row) => s + row.batteryDischarge, 0)
   const curtailed = flatRows.reduce((s, row) => s + row.curtailed, 0)
+  const gridExport = flatRows.reduce((s, row) => s + row.gridExport, 0)
+  const clippingLoss = flatRows.reduce((s, row) => s + row.originalGeneration - row.clippedGeneration, 0)
+  // Achado N1: a energia solar que já estava guardada no início do ano (SOC inicial) e não foi reposta no fim
+  // não é sol deste ano; sai do autoconsumo.
+  const bessOn = inputs.battery.enabled && inputs.analysisMode === 'pv-bess'
+  const eta = Math.sqrt(clamp((inputs.battery.efficiency ?? 90) / 100, 0.0001, 1))
+  const solarFromBeforeYear = bessOn ? eta * Math.max(0, (days[0].startSolarKwh ?? 0) - (days.at(-1)!.endSolarKwh ?? 0)) : 0
+  const solarBatteryUsed = Math.max(0, solarBatteryDischarge - solarFromBeforeYear)
+  const selfConsumed = solarDirect + solarBatteryUsed
+  const compensatedEnergy = months.reduce((s, m) => s + m.compensatedPeak + m.compensatedOffPeak, 0)
+  const lineValue = (bill: MonthAgg['billAfter'], key: string) => bill.lines.find((line) => line.key === key)?.value ?? 0
+  const annualFioB = months.reduce((s, m) => s + lineValue(m.billAfter, 'fioB'), 0)
+  const annualCompensationValue = months.reduce((s, m) => s + m.compensatedPeak * inputs.tariff.peakRate + m.compensatedOffPeak * inputs.tariff.offPeakRate, 0)
   // A trava vale para a fatura; o diesel é um custo fora da fatura e sai depois dela.
   const rawSavingsBeforeCap = months.reduce((sum, month) => sum + month.billSavings, 0)
   const savingsLimit = Math.max(0, inputs.tariff.currentMonthlyBill - (inputs.tariff.minimumMonthlyBillCost ?? 0))
@@ -255,7 +340,7 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
   const annualArbitrageCost = flatRows.reduce((sum, row) => sum + row.batteryChargeGrid * priceAt(row), 0)
   const annualGeneratorEnergy = flatRows.reduce((sum, row) => sum + row.generatorOutput * priceAt(row), 0)
   const annualDemandSavings = months.reduce((sum, month) => sum + month.billBefore.lines.filter(line => line.key === 'demand' || line.key === 'overrun').reduce((subtotal, line) => subtotal + line.value, 0) - month.billAfter.lines.filter(line => line.key === 'demand' || line.key === 'overrun').reduce((subtotal, line) => subtotal + line.value, 0), 0)
-  const annualEnergyGross = annualSolarDirectSavings + annualBatterySolarSavings + annualArbitrageBenefit - annualArbitrageCost + annualGeneratorEnergy
+  const annualEnergyGross = annualSolarDirectSavings + annualBatterySolarSavings + annualArbitrageBenefit - annualArbitrageCost + annualGeneratorEnergy + annualCompensationValue - annualFioB
   const energyAdjustment = annualEnergyGross !== 0 ? (annualBillSavings - annualDemandSavings) / annualEnergyGross : 0
   const annualEconomic: EconomicResults = {
     ...zeroEconomic(), dailyGeneration: totalGenerated / calendar.length,
@@ -283,6 +368,8 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     gridEnergySaved: Math.max(0, totalConsumed - gridImport),
     generatorEnergySavings: annualGeneratorEnergy * energyAdjustment / 12,
     generatorFuelCostMonthly: annualFuelCost / 12,
+    compensationSavings: annualCompensationValue * energyAdjustment / 12,
+    fioBCostMonthly: annualFioB * energyAdjustment / 12,
   }
   // Com gerador ligado, ele entra nos dois cenários com sistema (e o nome diz isso); "Sem sistema" fica sem ele.
   const withGenerator = gen.enabled && gen.nominalPower > 0 ? ' + gerador' : ''
@@ -293,14 +380,16 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
   }
   const emptyResults: SimulationResults = {
     hourlyData: selectedDay.hourlyData, days, months,
-    totalGenerated, totalConsumed, clippingLoss: 0, solarDirectConsumption: solarDirect, solarBatteryCharge: chargedSolar, gridBatteryCharge: chargedGrid,
+    totalGenerated, totalConsumed, clippingLoss, solarDirectConsumption: solarDirect, solarBatteryCharge: chargedSolar, gridBatteryCharge: chargedGrid,
     batteryLosses: chargedSolar + chargedGrid - discharged - ((days.at(-1)!.endSoc - days[0].startSoc) / 100 * inputs.battery.capacity * (inputs.battery.quantity ?? 1)), storageVariationKwh: (days.at(-1)!.endSoc - days[0].startSoc) / 100 * inputs.battery.capacity * (inputs.battery.quantity ?? 1),
-    selfConsumption: solarDirect + solarBatteryDischarge, selfConsumptionPercent: totalGenerated > 0 ? (solarDirect + solarBatteryDischarge) / totalGenerated * 100 : 0, curtailedEnergy: curtailed, curtailedPercent: totalGenerated > 0 ? curtailed / totalGenerated * 100 : 0,
+    selfConsumption: selfConsumed, selfConsumptionPercent: totalGenerated > 0 ? selfConsumed / totalGenerated * 100 : 0, curtailedEnergy: curtailed, curtailedPercent: totalGenerated > 0 ? curtailed / totalGenerated * 100 : 0,
     storedEnergy: chargedSolar + chargedGrid, dischargedEnergy: discharged, generatorEnergy: flatRows.reduce((s, r) => s + r.generatorOutput, 0),
     generatorFuelLiters: months.reduce((s, m) => s + m.generatorFuelLiters, 0), generatorFuelCost: annualFuelCost,
     generatorHours: flatRows.filter((r) => r.generatorOutput > 0).length, generatorStarts: countStarts(flatRows),
     energyIndependence: totalConsumed > 0 ? (totalConsumed - gridImport) / totalConsumed * 100 : 0,
-    potentialExport: flatRows.reduce((s, r) => s + r.gridExport, 0), effectivelyUsed: solarDirect + discharged, gridImport, gridExport: flatRows.reduce((s, r) => s + r.gridExport, 0), economic: annualEconomic,
+    potentialExport: curtailed + gridExport, effectivelyUsed: solarDirect + discharged, gridImport, gridExport, economic: annualEconomic,
+    gridMode, compensatedEnergy, unusedCreditsKwh: credits?.unusedKwh ?? 0, fioBCost: annualFioB,
+    crossPostoCreditKwh: credits?.months.reduce((s, m) => s + m.crossKwh, 0) ?? 0, creditFromTe: factors.fromTe,
     sizing: { requiredEnergy: 0, correctedEnergy: 0, batteryCount: 0, requiredPower: 0, totalCapacity: 0, systemVoltage: 0, peakCurrent: 0, warnings: [] },
     // Ciclo equivalente = kWh descarregados ÷ capacidade útil (a mesma definição do fluxo de caixa, lib/finance.ts).
     warnings: [], cyclesPerDay: batteryUsableKwh(inputs.battery) > 0 ? discharged / batteryUsableKwh(inputs.battery) / calendar.length : 0,
