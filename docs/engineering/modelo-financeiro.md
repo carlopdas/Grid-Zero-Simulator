@@ -113,3 +113,5 @@ manutenção anual.
   depreciação contábil.
 - Inflação própria do diesel e das trocas: as trocas seguem a inflação geral, e o diesel segue o
   reajuste da tarifa. Uma queda de preço da bateria nos próximos anos não é modelada.
+- Com injeção na rede, a subida da parcela do Fio B da Lei 14.300 nos anos seguintes: o fluxo repete a
+  parcela do ano simulado (`docs/engineering/modelo-injecao.md`).

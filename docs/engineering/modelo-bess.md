@@ -13,8 +13,9 @@ plano de correção (23/12/2026).
   outro. A descarga na ponta sai das duas origens na proporção do que está guardado; fora da ponta,
   sai primeiro a energia solar.
 - A energia de partida (SOC inicial), de origem desconhecida, conta como rede nas estratégias que compram
-  da rede e como solar no autoconsumo (este último caso ainda pode passar de 100% de autoconsumo com SOC
-  inicial manual alto: achado N1, item 5).
+  da rede e como solar no autoconsumo. No indicador de autoconsumo do ano, a energia solar que já estava
+  guardada no início e não foi reposta no fim sai da conta (achado N1, corrigido no item 5): com SOC
+  inicial manual alto, o autoconsumo não passa mais de 100%.
 - Sem tarifa ligada não há ponta: com arbitragem ligada, a bateria opera como autoconsumo.
 
 ## Ordem de cada hora
@@ -25,6 +26,8 @@ plano de correção (23/12/2026).
 4. Recarga pela rede na janela de carga (se a estratégia permite), limitada pela potência do PCS,
    pela folga até a demanda contratada e pelo limite diário de compra.
 5. Gerador atende o que ainda falta; o resto vem da rede.
+6. Sobra solar (depois da bateria): cortada em Grid Zero ou injetada na rede no modo com injeção
+   (`docs/engineering/modelo-injecao.md`). A bateria não injeta.
 
 ## Estratégias (texto da aba Bateria)
 
