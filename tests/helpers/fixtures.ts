@@ -82,7 +82,7 @@ export const SCENARIOS: Scenario[] = [
   { id: 'b', description: 'FV 250 kWp + bateria 260 kWh, só carga solar (gerador indisponível)', options: { mode: 'pv-bess', kwp: 250, bess: true }, matchesReference: true },
   { id: 'c1', description: 'FV 150 + bateria, arbitragem arbitrage_only', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'arbitrage_only' }, matchesReference: false },
   { id: 'c2', description: 'FV 150 + bateria, arbitragem auto_optimization (padrão)', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'auto_optimization' }, matchesReference: false },
-  { id: 'c3', description: 'FV 150 + bateria, arbitragem ligada com estratégia solar_only', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'solar_only' }, matchesReference: false },
+  { id: 'c3', description: 'FV 150 + bateria, arbitragem ligada com estratégia solar_only (= autoconsumo)', options: { mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'solar_only' }, matchesReference: true },
   { id: 'd', description: 'FV 150 + bateria + gerador 60 kW', options: { mode: 'pv-bess', bess: true, genset: true }, matchesReference: true },
   { id: 'e', description: 'FV 250 kWp, inversor 120 kW CA (clipping), PCS 50 kW', options: { mode: 'pv-bess', kwp: 250, bess: true, inverterKw: 120, pcs: 50 }, matchesReference: true },
   { id: 'f1', description: 'FV 250 + bateria, SOC inicial manual 100%', options: { mode: 'pv-bess', kwp: 250, bess: true, socMode: 'manual', initialSoc: 100 }, matchesReference: true },

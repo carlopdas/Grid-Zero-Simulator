@@ -34,6 +34,11 @@ describe('validação de entradas', () => {
     inp.consumption.weekly!.monthlyKwh = [30000, 0, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000, 30000]
     assert.ok(ids(validateInputs(inp)).includes('zero-month-consumption'))
   })
+  test('arbitragem ligada sem tarifa avisa que a bateria opera em autoconsumo', () => {
+    const inp = makeInputs({ bess: true, mode: 'pv-bess', arbitrage: true })
+    inp.tariff.enabled = false
+    assert.ok(ids(validateInputs(inp)).includes('arbitrage-without-tariff'))
+  })
   test('carga pela rede fraca demais para o alvo gera aviso', () => {
     const res = simulateYear(makeInputs({ mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'arbitrage_only', chargePower: 5 }), REFERENCE_YEAR, false)
     assert.ok(res.gridChargeShortfallKwh > 0)
