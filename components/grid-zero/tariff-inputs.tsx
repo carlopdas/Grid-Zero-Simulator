@@ -17,6 +17,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { getFinalTariffRate } from "@/lib/simulation-engine"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DollarSign, Clock, Info, Scale, AlertTriangle, Receipt } from "lucide-react"
+import { readNumber } from "@/lib/number-input"
 
 interface TariffInputsProps {
   tariff: TariffConfig
@@ -112,7 +113,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             {tariff.businessDaysMode === 'fixed' ? (
               <div className="max-w-xs space-y-2">
                 <Label htmlFor="businessDaysPerMonth">Dias úteis por mês</Label>
-                <Input id="businessDaysPerMonth" type="number" min={0} max={31} value={tariff.businessDaysPerMonth ?? 21} onChange={(event) => onChange({ ...tariff, businessDaysPerMonth: Number(event.target.value) })} />
+                <Input id="businessDaysPerMonth" type="number" min={0} max={31} value={tariff.businessDaysPerMonth ?? 21} onChange={(event) => onChange({ ...tariff, businessDaysPerMonth: readNumber(event.target.value) })} />
               </div>
             ) : (
               <>
@@ -150,12 +151,12 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="currentBill" className="font-semibold">Valor da última fatura (R$/mês)</Label>
-                <Input id="currentBill" type="number" min={0} step={0.01} value={tariff.currentMonthlyBill || ''} onChange={(event) => onChange({ ...tariff, currentMonthlyBill: Number.parseFloat(event.target.value) || 0 })} placeholder="Informe o valor" className="text-lg font-semibold" />
+                <Input id="currentBill" type="number" min={0} step={0.01} value={tariff.currentMonthlyBill || ''} onChange={(event) => onChange({ ...tariff, currentMonthlyBill: readNumber(event.target.value) })} placeholder="Informe o valor" className="text-lg font-semibold" />
                 <p className="text-xs text-muted-foreground">Base para o teto de economia mensal.</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="minimumMonthlyBillCost">Custo fixo mínimo da fatura (R$/mês)</Label>
-                <Input id="minimumMonthlyBillCost" type="number" min={0} step={0.01} value={tariff.minimumMonthlyBillCost ?? 0} onChange={(event) => onChange({ ...tariff, minimumMonthlyBillCost: Number.parseFloat(event.target.value) || 0 })} />
+                <Input id="minimumMonthlyBillCost" type="number" min={0} step={0.01} value={tariff.minimumMonthlyBillCost ?? 0} onChange={(event) => onChange({ ...tariff, minimumMonthlyBillCost: readNumber(event.target.value) })} />
                 <p className="text-xs text-muted-foreground">Disponibilidade no grupo B ou demanda mínima faturada no grupo A. Teto atual: R$ {monthlySavingsCeiling.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.</p>
               </div>
             </div>
@@ -180,7 +181,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   min={0}
                   step={1}
                   value={tariff.monthlyPeakConsumption || ''}
-                  onChange={(e) => onChange({ ...tariff, monthlyPeakConsumption: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => onChange({ ...tariff, monthlyPeakConsumption: readNumber(e.target.value) })}
                   placeholder="5546"
                 />
               </div>
@@ -192,7 +193,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   min={0}
                   step={1}
                   value={tariff.monthlyOffPeakConsumption || ''}
-                  onChange={(e) => onChange({ ...tariff, monthlyOffPeakConsumption: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => onChange({ ...tariff, monthlyOffPeakConsumption: readNumber(e.target.value) })}
                   placeholder="36692"
                 />
               </div>
@@ -217,7 +218,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   min={0}
                   step={0.01}
                   value={tariff.peakRate || ''}
-                  onChange={(e) => onChange({ ...tariff, peakRate: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => onChange({ ...tariff, peakRate: readNumber(e.target.value) })}
                   placeholder="0,00"
                   className={!tariff.peakRate ? 'border-amber-400' : ''}
                 />
@@ -231,7 +232,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   min={0}
                   step={0.01}
                   value={tariff.offPeakRate || ''}
-                  onChange={(e) => onChange({ ...tariff, offPeakRate: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => onChange({ ...tariff, offPeakRate: readNumber(e.target.value) })}
                   placeholder="0,00"
                   className={!tariff.offPeakRate ? 'border-amber-400' : ''}
                 />
@@ -255,15 +256,15 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-2">
                       <Label htmlFor="icmsPercent">ICMS (%)</Label>
-                      <Input id="icmsPercent" type="number" min={0} max={99} step={0.1} value={tariff.icmsPercent ?? 0} onChange={(event) => onChange({ ...tariff, icmsPercent: Number.parseFloat(event.target.value) || 0 })} />
+                      <Input id="icmsPercent" type="number" min={0} max={99} step={0.1} value={tariff.icmsPercent ?? 0} onChange={(event) => onChange({ ...tariff, icmsPercent: readNumber(event.target.value, { max: 100 }) })} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="pisPercent">PIS (%)</Label>
-                      <Input id="pisPercent" type="number" min={0} max={99} step={0.01} value={tariff.pisPercent ?? 0} onChange={(event) => onChange({ ...tariff, pisPercent: Number.parseFloat(event.target.value) || 0 })} />
+                      <Input id="pisPercent" type="number" min={0} max={99} step={0.01} value={tariff.pisPercent ?? 0} onChange={(event) => onChange({ ...tariff, pisPercent: readNumber(event.target.value, { max: 100 }) })} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="cofinsPercent">COFINS (%)</Label>
-                      <Input id="cofinsPercent" type="number" min={0} max={99} step={0.01} value={tariff.cofinsPercent ?? 0} onChange={(event) => onChange({ ...tariff, cofinsPercent: Number.parseFloat(event.target.value) || 0 })} />
+                      <Input id="cofinsPercent" type="number" min={0} max={99} step={0.01} value={tariff.cofinsPercent ?? 0} onChange={(event) => onChange({ ...tariff, cofinsPercent: readNumber(event.target.value, { max: 100 }) })} />
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">Tarifa final = (TE + TUSD) ÷ (1 − (ICMS + PIS + COFINS)). Ponta: R$ {peakFinalRate.toFixed(5)}/kWh; fora ponta: R$ {offPeakFinalRate.toFixed(5)}/kWh.</p>
@@ -283,7 +284,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 min={0}
                 step={0.01}
                 value={tariff.demandRate || ''}
-                onChange={(e) => onChange({ ...tariff, demandRate: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...tariff, demandRate: readNumber(e.target.value) })}
                 placeholder="25.00"
               />
               <p className="text-xs text-muted-foreground">Custo por kW de demanda contratada</p>
@@ -296,23 +297,23 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 min={0}
                 step={1}
                 value={tariff.contractedDemand || ''}
-                onChange={(e) => onChange({ ...tariff, contractedDemand: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...tariff, contractedDemand: readNumber(e.target.value) })}
                 placeholder="0"
               />
             </div>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-2"><Label htmlFor="cipMonthly">CIP (R$/mês)</Label><Input id="cipMonthly" type="number" min={0} value={tariff.cipMonthly ?? 0} onChange={(event) => onChange({ ...tariff, cipMonthly: Number(event.target.value) })} /></div>
-            <div className="space-y-2"><Label htmlFor="otherFixedMonthly">Outros fixos (R$/mês)</Label><Input id="otherFixedMonthly" type="number" min={0} value={tariff.otherFixedMonthly ?? 0} onChange={(event) => onChange({ ...tariff, otherFixedMonthly: Number(event.target.value) })} /></div>
+            <div className="space-y-2"><Label htmlFor="cipMonthly">CIP (R$/mês)</Label><Input id="cipMonthly" type="number" min={0} value={tariff.cipMonthly ?? 0} onChange={(event) => onChange({ ...tariff, cipMonthly: readNumber(event.target.value) })} /></div>
+            <div className="space-y-2"><Label htmlFor="otherFixedMonthly">Outros fixos (R$/mês)</Label><Input id="otherFixedMonthly" type="number" min={0} value={tariff.otherFixedMonthly ?? 0} onChange={(event) => onChange({ ...tariff, otherFixedMonthly: readNumber(event.target.value) })} /></div>
           </div>
           <Collapsible defaultOpen={false}>
             <div className="rounded-xl border border-border bg-secondary/30 p-3">
               <CollapsibleTrigger asChild><Button type="button" variant="ghost" className="w-full justify-start">Avançado da fatura</Button></CollapsibleTrigger>
               <CollapsibleContent className="grid gap-4 pt-3 md:grid-cols-3">
-                <div className="space-y-2"><Label htmlFor="demandTolerancePercent">Tolerância de demanda (%)</Label><Input id="demandTolerancePercent" type="number" min={0} value={tariff.demandTolerancePercent ?? 5} onChange={(event) => onChange({ ...tariff, demandTolerancePercent: Number(event.target.value) })} /></div>
-                <div className="space-y-2"><Label htmlFor="demandOverrunMultiplier">Multiplicador de ultrapassagem</Label><Input id="demandOverrunMultiplier" type="number" min={0} step="0.1" value={tariff.demandOverrunMultiplier ?? 2} onChange={(event) => onChange({ ...tariff, demandOverrunMultiplier: Number(event.target.value) })} /></div>
-                <div className="space-y-2"><Label htmlFor="billReferenceMonth">Mês de referência (1–12; vazio = média)</Label><Input id="billReferenceMonth" type="number" min={1} max={12} value={tariff.billReferenceMonth ?? ''} onChange={(event) => onChange({ ...tariff, billReferenceMonth: event.target.value ? Number(event.target.value) : null })} /></div>
+                <div className="space-y-2"><Label htmlFor="demandTolerancePercent">Tolerância de demanda (%)</Label><Input id="demandTolerancePercent" type="number" min={0} value={tariff.demandTolerancePercent ?? 5} onChange={(event) => onChange({ ...tariff, demandTolerancePercent: readNumber(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="demandOverrunMultiplier">Multiplicador de ultrapassagem</Label><Input id="demandOverrunMultiplier" type="number" min={0} step="0.1" value={tariff.demandOverrunMultiplier ?? 2} onChange={(event) => onChange({ ...tariff, demandOverrunMultiplier: readNumber(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="billReferenceMonth">Mês de referência (1–12; vazio = média)</Label><Input id="billReferenceMonth" type="number" min={1} max={12} value={tariff.billReferenceMonth ?? ''} onChange={(event) => onChange({ ...tariff, billReferenceMonth: event.target.value ? readNumber(event.target.value, { max: 12, integer: true }) || null : null })} /></div>
               </CollapsibleContent>
             </div>
           </Collapsible>
@@ -335,7 +336,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   value={tariff.peakHours.start}
                   onChange={(e) => onChange({ 
                     ...tariff, 
-                    peakHours: { ...tariff.peakHours, start: parseFloat(e.target.value) }
+                    peakHours: { ...tariff.peakHours, start: readNumber(e.target.value, { max: 24 }) }
                   })}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -351,7 +352,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   value={tariff.peakHours.end}
                   onChange={(e) => onChange({ 
                     ...tariff, 
-                    peakHours: { ...tariff.peakHours, end: parseFloat(e.target.value) }
+                    peakHours: { ...tariff.peakHours, end: readNumber(e.target.value, { max: 24 }) }
                   })}
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -377,7 +378,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 min={0}
                 step={0.01}
                 value={tariff.te || ''}
-                onChange={(e) => onChange({ ...tariff, te: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...tariff, te: readNumber(e.target.value) })}
                 placeholder="0.45"
               />
             </div>
@@ -389,7 +390,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 min={0}
                 step={0.01}
                 value={tariff.tusd || ''}
-                onChange={(e) => onChange({ ...tariff, tusd: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...tariff, tusd: readNumber(e.target.value) })}
                 placeholder="0.40"
               />
             </div>
@@ -475,14 +476,14 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                     step={1}
                     value={tariff.fioBSharePercent ?? ''}
                     placeholder={String(lawShare)}
-                    onChange={(event) => onChange({ ...tariff, fioBSharePercent: event.target.value === '' ? null : Number(event.target.value) })}
+                    onChange={(event) => onChange({ ...tariff, fioBSharePercent: event.target.value === '' ? null : readNumber(event.target.value, { max: 100 }) })}
                   />
                   <p className="text-xs text-muted-foreground">Vazio usa a lei: {fmtNum(lawShare, 0)}% em {referenceYear}. Na conta: {fmtNum(appliedShare, 0)}%.</p>
                 </div>
-                <div className="space-y-2"><Label htmlFor="fioBRate">TUSD Fio B fora ponta (R$/kWh)</Label><Input id="fioBRate" type="number" min={0} step="0.0001" value={tariff.fioBRate ?? 0} onChange={(event) => onChange({ ...tariff, fioBRate: Number(event.target.value) })} /></div>
-                <div className="space-y-2"><Label htmlFor="fioBRatePeak">TUSD Fio B ponta (R$/kWh)</Label><Input id="fioBRatePeak" type="number" min={0} step="0.0001" value={tariff.fioBRatePeak ?? ''} placeholder={String(tariff.fioBRate ?? 0)} onChange={(event) => onChange({ ...tariff, fioBRatePeak: event.target.value === '' ? undefined : Number(event.target.value) })} /><p className="text-xs text-muted-foreground">Vazio usa a de fora ponta.</p></div>
-                <div className="space-y-2"><Label htmlFor="teOffPeak">TE fora ponta (R$/kWh)</Label><Input id="teOffPeak" type="number" min={0} step="0.0001" value={tariff.teOffPeak ?? ''} onChange={(event) => onChange({ ...tariff, teOffPeak: event.target.value === '' ? undefined : Number(event.target.value) })} /></div>
-                <div className="space-y-2"><Label htmlFor="tePeak">TE ponta (R$/kWh)</Label><Input id="tePeak" type="number" min={0} step="0.0001" value={tariff.tePeak ?? ''} onChange={(event) => onChange({ ...tariff, tePeak: event.target.value === '' ? undefined : Number(event.target.value) })} /><p className="text-xs text-muted-foreground">As TE dos dois postos levam o crédito de um posto para o outro (art. 12, § 3º).</p></div>
+                <div className="space-y-2"><Label htmlFor="fioBRate">TUSD Fio B fora ponta (R$/kWh)</Label><Input id="fioBRate" type="number" min={0} step="0.0001" value={tariff.fioBRate ?? 0} onChange={(event) => onChange({ ...tariff, fioBRate: readNumber(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="fioBRatePeak">TUSD Fio B ponta (R$/kWh)</Label><Input id="fioBRatePeak" type="number" min={0} step="0.0001" value={tariff.fioBRatePeak ?? ''} placeholder={String(tariff.fioBRate ?? 0)} onChange={(event) => onChange({ ...tariff, fioBRatePeak: event.target.value === '' ? undefined : readNumber(event.target.value) })} /><p className="text-xs text-muted-foreground">Vazio usa a de fora ponta.</p></div>
+                <div className="space-y-2"><Label htmlFor="teOffPeak">TE fora ponta (R$/kWh)</Label><Input id="teOffPeak" type="number" min={0} step="0.0001" value={tariff.teOffPeak ?? ''} onChange={(event) => onChange({ ...tariff, teOffPeak: event.target.value === '' ? undefined : readNumber(event.target.value) })} /></div>
+                <div className="space-y-2"><Label htmlFor="tePeak">TE ponta (R$/kWh)</Label><Input id="tePeak" type="number" min={0} step="0.0001" value={tariff.tePeak ?? ''} onChange={(event) => onChange({ ...tariff, tePeak: event.target.value === '' ? undefined : readNumber(event.target.value) })} /><p className="text-xs text-muted-foreground">As TE dos dois postos levam o crédito de um posto para o outro (art. 12, § 3º).</p></div>
               </div>
             </>}
           </div>

@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { readNumber } from "@/lib/number-input"
 
 interface BatteryInputsProps {
   battery: BatteryConfig
@@ -30,7 +31,8 @@ interface BatteryInputsProps {
 
 export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, life }: BatteryInputsProps) {
   const minimumEffectiveSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
-  const totalCapacity = battery.capacity * (battery.quantity ?? 1)
+  // Pelo menos 1 unidade, como o motor (item 11).
+  const totalCapacity = battery.capacity * Math.max(1, battery.quantity ?? 1)
   const usefulEnergy = totalCapacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)
   const deliveredEnergy = usefulEnergy * Math.sqrt(Math.max(0, battery.efficiency / 100))
   const initialSocBelowMinimum = battery.initialSoc < minimumEffectiveSoc
@@ -118,7 +120,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
       chargePower: battery.chargePower || null, dischargePower: battery.dischargePower || null,
       cRate: battery.cRate ?? null, efficiency: battery.efficiency || null, dod: battery.dod || null,
       cycles: battery.warrantedCycles ?? specs?.cycles ?? null, warrantyCycles: battery.warrantedCycles ?? null,
-      warrantyYears: battery.warrantyYears ?? null, suggestedSoc: newSuggestedSoc.trim() ? Number(newSuggestedSoc) : null,
+      warrantyYears: battery.warrantyYears ?? null, suggestedSoc: newSuggestedSoc.trim() ? readNumber(newSuggestedSoc, { max: 100 }) : null,
       sourceName: null, sourceUrl: null, unverified: [
         ...(specs?.chemistry ? [] : ['química']), ...(specs?.nominalVoltage ? [] : ['tensão nominal']),
         ...(specs?.nominalEnergy || battery.capacity ? [] : ['capacidade nominal']), ...(specs?.usableEnergy || usefulEnergy ? [] : ['capacidade útil']),
@@ -281,7 +283,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
           </div>
           {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.unverified.length ? <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">Campos sem confirmação: {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.unverified.map((field) => <Badge key={field} variant="outline">{field}: a confirmar</Badge>)}</div> : null}
           {availableModels.find((entry) => entry.model === battery.specs?.model && entry.manufacturer === battery.specs?.manufacturer)?.suggestedSoc != null && <p className="text-xs text-muted-foreground">SOC inicial: sugestão do fabricante</p>}
-          {selectedManufacturer === 'Personalizado' && <div className="grid grid-cols-2 gap-4 md:grid-cols-3"><div className="space-y-2"><Label htmlFor="manual-manufacturer">Fabricante manual</Label><Input id="manual-manufacturer" value={battery.specs?.manufacturer ?? ''} onChange={(event) => updateSpecs('manufacturer', event.target.value)} placeholder="Fabricante" /></div><div className="space-y-2"><Label htmlFor="manual-model">Modelo manual</Label><Input id="manual-model" value={battery.specs?.model ?? ''} onChange={(event) => updateSpecs('model', event.target.value)} placeholder="Nome do modelo" /></div><div className="space-y-2"><Label htmlFor="manual-chemistry">Química</Label><Input id="manual-chemistry" value={battery.specs?.chemistry ?? ''} onChange={(event) => updateSpecs('chemistry', event.target.value)} placeholder="Ex.: LFP" /></div><div className="space-y-2"><Label htmlFor="manual-voltage">Tensão nominal (V)</Label><Input id="manual-voltage" type="number" min={0} value={battery.specs?.nominalVoltage || ''} onChange={(event) => updateSpecs('nominalVoltage', Number(event.target.value) || 0)} /></div><div className="space-y-2"><Label htmlFor="manual-usable-energy">Capacidade útil (kWh)</Label><Input id="manual-usable-energy" type="number" min={0} step={0.1} value={battery.specs?.usableEnergy || ''} onChange={(event) => updateSpecs('usableEnergy', Number(event.target.value) || 0)} /></div></div>}
+          {selectedManufacturer === 'Personalizado' && <div className="grid grid-cols-2 gap-4 md:grid-cols-3"><div className="space-y-2"><Label htmlFor="manual-manufacturer">Fabricante manual</Label><Input id="manual-manufacturer" value={battery.specs?.manufacturer ?? ''} onChange={(event) => updateSpecs('manufacturer', event.target.value)} placeholder="Fabricante" /></div><div className="space-y-2"><Label htmlFor="manual-model">Modelo manual</Label><Input id="manual-model" value={battery.specs?.model ?? ''} onChange={(event) => updateSpecs('model', event.target.value)} placeholder="Nome do modelo" /></div><div className="space-y-2"><Label htmlFor="manual-chemistry">Química</Label><Input id="manual-chemistry" value={battery.specs?.chemistry ?? ''} onChange={(event) => updateSpecs('chemistry', event.target.value)} placeholder="Ex.: LFP" /></div><div className="space-y-2"><Label htmlFor="manual-voltage">Tensão nominal (V)</Label><Input id="manual-voltage" type="number" min={0} value={battery.specs?.nominalVoltage || ''} onChange={(event) => updateSpecs('nominalVoltage', readNumber(event.target.value))} /></div><div className="space-y-2"><Label htmlFor="manual-usable-energy">Capacidade útil (kWh)</Label><Input id="manual-usable-energy" type="number" min={0} step={0.1} value={battery.specs?.usableEnergy || ''} onChange={(event) => updateSpecs('usableEnergy', readNumber(event.target.value))} /></div></div>}
           {catalogBaseline && <div className="flex flex-wrap items-center gap-2">{catalogModified && <Badge variant="secondary">modificado</Badge>}<Button type="button" variant="ghost" size="sm" onClick={revertCatalogEntry}><RotateCcw data-icon="inline-start" />voltar ao catálogo</Button></div>}
           <div className="flex justify-end"><Button type="button" variant="outline" size="sm" onClick={() => { setNewManufacturer(battery.specs?.manufacturer ?? ''); setSaveDialogOpen(true) }}>Salvar como novo modelo</Button></div>
           <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
@@ -302,7 +304,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 min={0}
                 step={0.1}
                 value={battery.capacity || ''}
-                onChange={(e) => onChange({ ...battery, capacity: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...battery, capacity: readNumber(e.target.value) })}
                 placeholder="0.00"
               />
             </div>
@@ -313,8 +315,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 type="number"
                 min={1}
                 step={1}
-                value={battery.quantity || 1}
-                onChange={(e) => onChange({ ...battery, quantity: parseInt(e.target.value) || 1 })}
+                value={battery.quantity ?? 1}
+                onChange={(e) => onChange({ ...battery, quantity: readNumber(e.target.value, { integer: true }) })}
                 placeholder="1"
               />
             </div>
@@ -330,7 +332,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 min={0}
                 step={0.1}
                 value={battery.chargePower || ''}
-                onChange={(e) => onChange({ ...battery, chargePower: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...battery, chargePower: readNumber(e.target.value) })}
                 placeholder="0.00"
               />
             </div>
@@ -342,7 +344,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 min={0}
                 step={0.1}
                 value={battery.dischargePower || ''}
-                onChange={(e) => onChange({ ...battery, dischargePower: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...battery, dischargePower: readNumber(e.target.value) })}
                 placeholder="0.00"
               />
             </div>
@@ -359,7 +361,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 max={100}
                 step={0.1}
                 value={battery.efficiency || ''}
-                onChange={(e) => onChange({ ...battery, efficiency: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => onChange({ ...battery, efficiency: readNumber(e.target.value, { max: 100 }) })}
                 placeholder="95"
               />
             </div>
@@ -372,7 +374,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 max={100}
                 step={1}
                 value={battery.dod || ''}
-                onChange={(e) => { const value = Number(e.target.value); onChange({ ...battery, dod: value, minSoc: 100 - value }) }}
+                onChange={(e) => { const value = readNumber(e.target.value, { max: 100 }); onChange({ ...battery, dod: value, minSoc: 100 - value }) }}
                 placeholder="80"
               />
             </div>
@@ -390,7 +392,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
             <div className="space-y-2">
               {battery.socMode === 'manual' ? <>
                 <Label htmlFor="initialSoc">SOC Inicial manual (%)</Label>
-                <Input id="initialSoc" type="number" min={minimumEffectiveSoc} max={battery.maxSoc} step={1} value={battery.initialSoc ?? ''} aria-invalid={initialSocBelowMinimum || battery.initialSoc > battery.maxSoc} className={initialSocBelowMinimum ? 'border-amber-500' : ''} onChange={(e) => onChange({ ...battery, initialSoc: Number(e.target.value) })} />
+                <Input id="initialSoc" type="number" min={minimumEffectiveSoc} max={battery.maxSoc} step={1} value={battery.initialSoc ?? ''} aria-invalid={initialSocBelowMinimum || battery.initialSoc > battery.maxSoc} className={initialSocBelowMinimum ? 'border-amber-500' : ''} onChange={(e) => onChange({ ...battery, initialSoc: readNumber(e.target.value, { max: 100 }) })} />
                 {initialSocBelowMinimum && <p className="text-xs text-amber-700 dark:text-amber-300">SOC inicial {battery.initialSoc}% abaixo do mínimo efetivo {minimumEffectiveSoc}%: usando {minimumEffectiveSoc}%.</p>}
               </> : <div className="rounded-lg bg-secondary p-3"><p className="text-sm font-medium">SOC inicial calculado: {Number.isFinite(initialSocCalculated) ? `${initialSocCalculated?.toFixed(1)}%` : 'calculando…'}</p><p className="text-xs text-muted-foreground">{socIterations} iterações até ciclo estável</p></div>}
             </div>
@@ -403,7 +405,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 max={100}
                 step={1}
                 value={battery.minSoc || ''}
-                onChange={(e) => { const value = Number(e.target.value); onChange({ ...battery, minSoc: value, dod: 100 - value }) }}
+                onChange={(e) => { const value = readNumber(e.target.value, { max: 100 }); onChange({ ...battery, minSoc: value, dod: 100 - value }) }}
                 placeholder="20"
               />
             </div>
@@ -415,8 +417,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 min={0}
                 max={100}
                 step={1}
-                value={battery.maxSoc || 100}
-                onChange={(e) => onChange({ ...battery, maxSoc: parseFloat(e.target.value) || 100 })}
+                value={battery.maxSoc ?? 100}
+                onChange={(e) => onChange({ ...battery, maxSoc: readNumber(e.target.value, { max: 100 }) })}
                 placeholder="100"
               />
             </div>
@@ -436,16 +438,16 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
           <div className="grid gap-3 rounded-xl border border-border bg-secondary/30 p-4 sm:grid-cols-3">
             <div><p className="text-xs text-muted-foreground">Energia útil</p><p className="font-semibold">{Number.isFinite(usefulEnergy) ? `${usefulEnergy.toFixed(1)} kWh` : '—'}</p></div>
             <div><p className="text-xs text-muted-foreground">Energia entregue</p><p className="font-semibold">{Number.isFinite(deliveredEnergy) ? `${deliveredEnergy.toFixed(1)} kWh` : '—'}</p></div>
-            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">Total: {((battery.specs?.usableEnergy ?? battery.capacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)) * (battery.quantity ?? 1)).toFixed(1)} kWh · {(battery.chargePower * (battery.quantity ?? 1)).toFixed(1)} kW</p></div>
+            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">Total: {((battery.specs?.usableEnergy ?? battery.capacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)) * Math.max(1, battery.quantity ?? 1)).toFixed(1)} kWh · {(battery.chargePower * Math.max(1, battery.quantity ?? 1)).toFixed(1)} kW</p></div>
           </div>
 
           <section className="space-y-4 rounded-xl border border-border p-4" aria-labelledby="battery-life-title">
             <p id="battery-life-title" className="text-sm font-medium text-muted-foreground">Vida útil e custo</p>
             <div className="grid gap-4 sm:grid-cols-4">
-              <div className="space-y-2"><Label htmlFor="warrantedCycles">Ciclos garantidos</Label><Input id="warrantedCycles" type="number" min={1} value={battery.warrantedCycles ?? 6000} onChange={(event) => onChange({ ...battery, warrantedCycles: Number(event.target.value) })} /></div>
-              <div className="space-y-2"><Label htmlFor="warrantyYears">Garantia (anos)</Label><Input id="warrantyYears" type="number" min={0} value={battery.warrantyYears ?? ''} onChange={(event) => onChange({ ...battery, warrantyYears: event.target.value ? Number(event.target.value) : undefined })} /></div>
-              <div className="space-y-2"><Label htmlFor="endOfLifeCapacity">Capacidade no fim da vida (%)</Label><Input id="endOfLifeCapacity" type="number" min={1} max={100} value={battery.endOfLifeCapacity ?? 70} onChange={(event) => onChange({ ...battery, endOfLifeCapacity: Number(event.target.value) })} /></div>
-              <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: Number(event.target.value) })} /></div>
+              <div className="space-y-2"><Label htmlFor="warrantedCycles">Ciclos garantidos</Label><Input id="warrantedCycles" type="number" min={1} value={battery.warrantedCycles ?? 6000} onChange={(event) => onChange({ ...battery, warrantedCycles: readNumber(event.target.value, { integer: true }) })} /></div>
+              <div className="space-y-2"><Label htmlFor="warrantyYears">Garantia (anos)</Label><Input id="warrantyYears" type="number" min={0} value={battery.warrantyYears ?? ''} onChange={(event) => onChange({ ...battery, warrantyYears: event.target.value ? readNumber(event.target.value) : undefined })} /></div>
+              <div className="space-y-2"><Label htmlFor="endOfLifeCapacity">Capacidade no fim da vida (%)</Label><Input id="endOfLifeCapacity" type="number" min={1} max={100} value={battery.endOfLifeCapacity ?? 70} onChange={(event) => onChange({ ...battery, endOfLifeCapacity: readNumber(event.target.value, { max: 100 }) })} /></div>
+              <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: readNumber(event.target.value) })} /></div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3"><Label>Modo de troca</Label><ToggleGroup type="single" value={battery.replacementMode ?? 'cycles'} onValueChange={(value) => value && onChange({ ...battery, replacementMode: value as 'cycles' | 'fixed' })} aria-label="Modo de troca da bateria"><ToggleGroupItem value="cycles" aria-pressed={(battery.replacementMode ?? 'cycles') === 'cycles'}>Por ciclos</ToggleGroupItem><ToggleGroupItem value="fixed" aria-pressed={battery.replacementMode === 'fixed'}>Intervalo fixo</ToggleGroupItem></ToggleGroup></div>
             <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {life && usefulEnergy > 0 ? fmtNum(life.cyclesPerYear, 1) : '—'} · perda: {life && usefulEnergy > 0 ? fmtNum(life.lossPercentPerYear, 2) : '—'}%/ano · vida: {life ? `${fmtNum(life.lifeYears, 1)} anos (${life.limitedBy === 'cycles' ? 'pelos ciclos garantidos' : life.limitedBy === 'fixed' ? 'intervalo fixo, na aba Econômico' : 'pela vida máxima, na aba Econômico'})` : '—'}. Os anos de troca e o valor residual estão na análise de investimento.</div>
@@ -525,8 +527,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     min={0}
                     max={50}
                     step={1}
-                    value={battery.arbitrageMinSoc || 10}
-                    onChange={(e) => onChange({ ...battery, arbitrageMinSoc: parseFloat(e.target.value) || 10 })}
+                    value={battery.arbitrageMinSoc ?? 10}
+                    onChange={(e) => onChange({ ...battery, arbitrageMinSoc: readNumber(e.target.value, { max: 100 }) })}
                     placeholder="10"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -541,8 +543,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     type="number"
                     min={0}
                     step={10}
-                    value={battery.arbitrageDailyLimit || 0}
-                    onChange={(e) => onChange({ ...battery, arbitrageDailyLimit: parseFloat(e.target.value) || 0 })}
+                    value={battery.arbitrageDailyLimit ?? 0}
+                    onChange={(e) => onChange({ ...battery, arbitrageDailyLimit: readNumber(e.target.value) })}
                     placeholder="0 = sem limite"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -564,7 +566,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         max={24}
                         step={0.5}
                         value={battery.chargeWindowStart ?? 21.5}
-                        onChange={(e) => onChange({ ...battery, chargeWindowStart: parseFloat(e.target.value) || 21.5 })}
+                        onChange={(e) => onChange({ ...battery, chargeWindowStart: readNumber(e.target.value, { max: 24 }) })}
                         placeholder="21.5"
                       />
                       <p className="text-xs text-muted-foreground">
@@ -580,7 +582,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         max={24}
                         step={0.5}
                         value={battery.chargeWindowEnd ?? 17.5}
-                        onChange={(e) => onChange({ ...battery, chargeWindowEnd: parseFloat(e.target.value) || 17.5 })}
+                        onChange={(e) => onChange({ ...battery, chargeWindowEnd: readNumber(e.target.value, { max: 24 }) })}
                         placeholder="17.5"
                       />
                       <p className="text-xs text-muted-foreground">
@@ -599,7 +601,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         max={24}
                         step={0.5}
                         value={battery.dischargeWindowStart ?? 17.5}
-                        onChange={(e) => onChange({ ...battery, dischargeWindowStart: parseFloat(e.target.value) || 17.5 })}
+                        onChange={(e) => onChange({ ...battery, dischargeWindowStart: readNumber(e.target.value, { max: 24 }) })}
                         placeholder="17.5"
                       />
                     </div>
@@ -612,7 +614,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         max={24}
                         step={0.5}
                         value={battery.dischargeWindowEnd ?? 21.5}
-                        onChange={(e) => onChange({ ...battery, dischargeWindowEnd: parseFloat(e.target.value) || 21.5 })}
+                        onChange={(e) => onChange({ ...battery, dischargeWindowEnd: readNumber(e.target.value, { max: 24 }) })}
                         placeholder="21.5"
                       />
                     </div>
@@ -627,7 +629,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                       max={100}
                       step={5}
                       value={battery.targetSocAtPeakStart ?? 95}
-                      onChange={(e) => onChange({ ...battery, targetSocAtPeakStart: parseFloat(e.target.value) || 95 })}
+                      onChange={(e) => onChange({ ...battery, targetSocAtPeakStart: readNumber(e.target.value, { max: 100 }) })}
                       placeholder="95"
                     />
                     <p className="text-xs text-muted-foreground">
@@ -645,7 +647,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     min={0}
                     step={100}
                     value={battery.costPerKwh ?? 1500}
-                    onChange={(e) => onChange({ ...battery, costPerKwh: parseFloat(e.target.value) || 1500 })}
+                    onChange={(e) => onChange({ ...battery, costPerKwh: readNumber(e.target.value) })}
                     placeholder="1500"
                   />
                   <p className="text-xs text-muted-foreground">

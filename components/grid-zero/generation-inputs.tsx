@@ -11,6 +11,7 @@ import { generateSolarFromIrradiance } from "@/lib/simulation-engine"
 import { Sun, Upload, Edit3, Calendar, Sparkles } from "lucide-react"
 import { useRef, useState } from "react"
 import Papa from "papaparse"
+import { readNumber } from "@/lib/number-input"
 
 interface GenerationInputsProps {
   generation: GenerationData
@@ -260,7 +261,7 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
         </div>
         {inputMode === 'manual' && <section className="flex flex-col gap-4 rounded-xl border border-border p-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm font-medium">Geração manual mensal</p><ToggleGroup type="single" value={generation.manualMode ?? 'monthly'} onValueChange={(value) => value && onChange({ ...generation, manualMode: value as 'monthly' | 'daily' })} aria-label="Unidade de geração manual"><ToggleGroupItem value="monthly" aria-pressed={(generation.manualMode ?? 'monthly') === 'monthly'}>Média mensal (kWh/mês)</ToggleGroupItem><ToggleGroupItem value="daily" aria-pressed={generation.manualMode === 'daily'}>Média diária (kWh/dia)</ToggleGroupItem></ToggleGroup></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">{MONTH_NAMES.map((month, index) => <div key={month} className="flex flex-col gap-1"><Label htmlFor={`manual-generation-${index}`}>{month}</Label><Input id={`manual-generation-${index}`} type="number" min={0} step="0.1" value={generation.manualMode === 'daily' ? generation.manualDailyKwh?.[index] ?? 0 : generation.manualMonthlyKwh?.[index] ?? generation.monthlyGeneration[index] ?? 0} onChange={(event) => updateManualGeneration(index, Number(event.target.value) || 0)} /></div>)}</div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">{MONTH_NAMES.map((month, index) => <div key={month} className="flex flex-col gap-1"><Label htmlFor={`manual-generation-${index}`}>{month}</Label><Input id={`manual-generation-${index}`} type="number" min={0} step="0.1" value={generation.manualMode === 'daily' ? generation.manualDailyKwh?.[index] ?? 0 : generation.manualMonthlyKwh?.[index] ?? generation.monthlyGeneration[index] ?? 0} onChange={(event) => updateManualGeneration(index, readNumber(event.target.value))} /></div>)}</div>
           <p className="text-xs text-muted-foreground">No modo manual, potência FV e PR não alteram os totais mensais.</p>
         </section>}
         {/* System Power */}
@@ -273,23 +274,23 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
               min={0}
               step={0.1}
               value={generation.installedPower || ''}
-              onChange={(e) => handlePowerChange(parseFloat(e.target.value) || 0)}
+              onChange={(e) => handlePowerChange(readNumber(e.target.value))}
               placeholder="Ex: 15"
               className="text-lg font-medium"
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="pr">Performance Ratio (%)</Label>
-            <Input id="pr" type="number" min={0} max={100} step={0.1} value={generation.lossMode === 'detailed' ? detailedPR.toFixed(1) : generation.performanceRatio || ''} onChange={(e) => handlePRChange(parseFloat(e.target.value) || 0)} disabled={generation.lossMode === 'detailed'} className="text-lg font-medium" />
+            <Input id="pr" type="number" min={0} max={100} step={0.1} value={generation.lossMode === 'detailed' ? detailedPR.toFixed(1) : generation.performanceRatio || ''} onChange={(e) => handlePRChange(readNumber(e.target.value, { max: 100 }))} disabled={generation.lossMode === 'detailed'} className="text-lg font-medium" />
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-2"><Label htmlFor="inverterAcPowerKw">Potência do inversor (kW CA)</Label><Input id="inverterAcPowerKw" type="number" min={0} step="0.1" value={generation.inverterAcPowerKw ?? 0} onChange={(event) => onChange({ ...generation, inverterAcPowerKw: Number(event.target.value) })} /><p className="text-xs text-muted-foreground">0 usa o clipping percentual configurado.</p></div>
-          <div className="space-y-2"><Label htmlFor="moduleDegradationFirstYear">Degradação no 1º ano (%)</Label><Input id="moduleDegradationFirstYear" type="number" min={0} max={100} step="0.1" value={generation.moduleDegradationFirstYear ?? 2} onChange={(event) => onChange({ ...generation, moduleDegradationFirstYear: Number(event.target.value) })} /></div>
-          <div className="space-y-2"><Label htmlFor="moduleDegradationAnnual">Degradação anual (%)</Label><Input id="moduleDegradationAnnual" type="number" min={0} max={100} step="0.1" value={generation.moduleDegradationAnnual ?? 0.5} onChange={(event) => onChange({ ...generation, moduleDegradationAnnual: Number(event.target.value) })} /></div>
+          <div className="space-y-2"><Label htmlFor="inverterAcPowerKw">Potência do inversor (kW CA)</Label><Input id="inverterAcPowerKw" type="number" min={0} step="0.1" value={generation.inverterAcPowerKw ?? 0} onChange={(event) => onChange({ ...generation, inverterAcPowerKw: readNumber(event.target.value) })} /><p className="text-xs text-muted-foreground">0 usa o clipping percentual configurado.</p></div>
+          <div className="space-y-2"><Label htmlFor="moduleDegradationFirstYear">Degradação no 1º ano (%)</Label><Input id="moduleDegradationFirstYear" type="number" min={0} max={100} step="0.1" value={generation.moduleDegradationFirstYear ?? 2} onChange={(event) => onChange({ ...generation, moduleDegradationFirstYear: readNumber(event.target.value, { max: 100 }) })} /></div>
+          <div className="space-y-2"><Label htmlFor="moduleDegradationAnnual">Degradação anual (%)</Label><Input id="moduleDegradationAnnual" type="number" min={0} max={100} step="0.1" value={generation.moduleDegradationAnnual ?? 0.5} onChange={(event) => onChange({ ...generation, moduleDegradationAnnual: readNumber(event.target.value, { max: 100 }) })} /></div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3"><Label>Modelagem de perdas</Label><ToggleGroup type="single" value={generation.lossMode ?? 'pr'} onValueChange={(value) => value && setLossMode(value as 'pr' | 'detailed')} aria-label="Modo de perdas FV"><ToggleGroupItem value="pr" aria-pressed={(generation.lossMode ?? 'pr') === 'pr'}>PR único</ToggleGroupItem><ToggleGroupItem value="detailed" aria-pressed={generation.lossMode === 'detailed'}>Perdas detalhadas</ToggleGroupItem></ToggleGroup></div>
-        {generation.lossMode === 'detailed' && <div className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2 md:grid-cols-4">{(Object.keys(defaultLosses) as (keyof typeof defaultLosses)[]).map((key) => <div key={key} className="space-y-1"><Label htmlFor={`loss-${key}`} className="capitalize">{key === 'dcCabling' ? 'Cabeamento CC' : key === 'acCabling' ? 'Cabeamento CA' : key === 'soiling' ? 'Sujidade' : key === 'inverter' ? 'Inversor' : key === 'availability' ? 'Disponibilidade' : key === 'temperature' ? 'Temperatura' : key === 'mismatch' ? 'Mismatch' : 'Sombreamento'} (%)</Label><Input id={`loss-${key}`} type="number" min={0} max={100} step="0.1" value={losses[key]} onChange={(event) => changeLoss(key, Number(event.target.value))} /></div>)}</div>}
+        {generation.lossMode === 'detailed' && <div className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2 md:grid-cols-4">{(Object.keys(defaultLosses) as (keyof typeof defaultLosses)[]).map((key) => <div key={key} className="space-y-1"><Label htmlFor={`loss-${key}`} className="capitalize">{key === 'dcCabling' ? 'Cabeamento CC' : key === 'acCabling' ? 'Cabeamento CA' : key === 'soiling' ? 'Sujidade' : key === 'inverter' ? 'Inversor' : key === 'availability' ? 'Disponibilidade' : key === 'temperature' ? 'Temperatura' : key === 'mismatch' ? 'Mismatch' : 'Sombreamento'} (%)</Label><Input id={`loss-${key}`} type="number" min={0} max={100} step="0.1" value={losses[key]} onChange={(event) => changeLoss(key, readNumber(event.target.value))} /></div>)}</div>}
 
         {/* Irradiance */}
         <div className="space-y-4">
@@ -318,7 +319,7 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
                   min={0}
                   step={0.1}
                   value={generation.irradiance.annualAverage || ''}
-                  onChange={(e) => handleAnnualIrradianceChange(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => handleAnnualIrradianceChange(readNumber(e.target.value))}
                   placeholder="Ex: 5.2"
                   className="text-lg font-medium"
                 />
@@ -335,7 +336,7 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
                       min={0}
                       step={0.1}
                       value={generation.irradiance.monthlyValues[idx] || ''}
-                      onChange={(e) => handleMonthlyIrradianceChange(idx, parseFloat(e.target.value) || 0)}
+                      onChange={(e) => handleMonthlyIrradianceChange(idx, readNumber(e.target.value))}
                       placeholder="0.0"
                       className="h-8 text-sm"
                     />
@@ -416,7 +417,7 @@ export function GenerationInputs({ generation, onChange }: GenerationInputsProps
                           min={0}
                           step={0.1}
                           value={generation.hourlyGeneration[hour] || ''}
-                          onChange={(e) => handleManualHourChange(hour, parseFloat(e.target.value) || 0)}
+                          onChange={(e) => handleManualHourChange(hour, readNumber(e.target.value))}
                           className="h-8 text-sm"
                           placeholder="0"
                         />

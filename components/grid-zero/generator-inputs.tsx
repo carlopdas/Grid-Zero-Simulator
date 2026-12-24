@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { GeneratorConfig, GeneratorDispatchMode } from "@/lib/grid-zero-types"
 import { generatorFuelLiters, generatorMinKw, resolveGenerator } from "@/lib/generator"
 import { Fuel } from "lucide-react"
+import { readNumber } from "@/lib/number-input"
 
 interface GeneratorInputsProps {
   generator: GeneratorConfig
@@ -15,10 +16,8 @@ interface GeneratorInputsProps {
 }
 
 const fmt = (value: number, digits = 1) => value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-const toNumber = (text: string) => {
-  const value = parseFloat(text)
-  return Number.isFinite(value) ? value : 0
-}
+// Campo vazio ou inválido vale 0 e nenhum valor fica negativo (item 11, M8).
+const toNumber = (text: string) => readNumber(text)
 
 export function GeneratorInputs({ generator, onChange }: GeneratorInputsProps) {
   // Projetos salvos antes do item 3 não têm os campos novos: a tela mostra os mesmos valores padrão que o motor usa.
@@ -80,7 +79,7 @@ export function GeneratorInputs({ generator, onChange }: GeneratorInputsProps) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="minLoadPercent">Potência mínima (% da nominal)</Label>
-              <Input id="minLoadPercent" type="number" min={0} max={100} step={1} value={settings.minLoadPercent} onChange={(e) => update({ minLoadPercent: toNumber(e.target.value) })} />
+              <Input id="minLoadPercent" type="number" min={0} max={100} step={1} value={settings.minLoadPercent} onChange={(e) => update({ minLoadPercent: readNumber(e.target.value, { max: 100 }) })} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="fuelPricePerLiter">Preço do diesel (R$/L)</Label>
