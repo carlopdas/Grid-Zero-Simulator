@@ -17,7 +17,7 @@ const NODE_ORDER: FlowNodeId[] = ["solar", "grid", "generator", "storedBefore", 
 const NODE_META: Record<FlowNodeId, { name: string; color: string }> = {
   solar: { name: "Solar", color: ENERGY_SERIES.solarUseful.color },
   grid: { name: "Rede", color: ENERGY_SERIES.gridImport.color },
-  generator: { name: "Gerador", color: "#ea580c" },
+  generator: { name: "Gerador", color: ENERGY_SERIES.generator.color },
   storedBefore: { name: "Já na bateria", color: ENERGY_SERIES.discharge.color },
   battery: { name: "Bateria", color: ENERGY_SERIES.discharge.color },
   load: { name: "Carga", color: ENERGY_SERIES.load.color },

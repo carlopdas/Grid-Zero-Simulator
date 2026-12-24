@@ -477,7 +477,7 @@ export function GridZeroDashboard() {
               />
               {results.days && selectedDay && <DaySelector days={results.days} selectedDate={selectedDay.day.date} onSelectDate={setSelectedDate} />}
               <div className="grid gap-6 lg:grid-cols-2">
-                <EnergyChart data={selectedDay?.hourlyData ?? results.hourlyData} contractedDemand={tariff.contractedDemand} />
+                <EnergyChart data={selectedDay?.hourlyData ?? results.hourlyData} contractedDemand={tariff.contractedDemand} inputs={simulationInputs} date={selectedDay?.day.date} />
                 {battery.enabled && analysisMode === 'pv-bess' && (
                   <BatteryChart 
                     data={selectedDay?.hourlyData ?? results.hourlyData} 
