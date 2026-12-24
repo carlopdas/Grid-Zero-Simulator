@@ -6,6 +6,7 @@ import {
   TariffConfig, 
   AnalysisMode,
   BatteryCatalogEntry,
+  InvestmentConfig,
 } from './grid-zero-types'
 import { legacyGdType } from './bill'
 import { fallbackWeekly } from './consumption'
@@ -23,9 +24,24 @@ export interface Project {
   analysisMode: AnalysisMode
   windowClipping: number
   customBatteries?: BatteryCatalogEntry[]
+  /** Análise de Investimento (item 8 do plano). Projetos salvos antes não têm o campo: ao abrir, a tela
+   * volta aos valores padrão e avisa, em vez de herdar os números do projeto anterior. */
+  investment?: InvestmentConfig
 }
 
 const STORAGE_KEY = 'grid-zero-projects'
+
+// Valores iniciais da Análise de Investimento (os mesmos da tela antes do item 8).
+export const DEFAULT_INVESTMENT: InvestmentConfig = {
+  totalInvestment: 0,
+  annualMaintenanceCost: 0,
+  annualInterestRate: 8,
+  systemLifespan: 25,
+  tariffInflation: 3,
+  generalInflation: 4,
+  batteryReplacementInterval: 12,
+  inverterReplacementYear: 12,
+}
 
 export function withDefaults(project: Project): Project {
   const legacy = project as Project & { consumption?: ConsumptionProfile & { weekly?: ConsumptionProfile['weekly'] }; generation?: GenerationData & { mode?: string } }
@@ -37,6 +53,7 @@ export function withDefaults(project: Project): Project {
   return {
     ...project,
     customBatteries: project.customBatteries ?? [],
+    ...(project.investment ? { investment: { ...DEFAULT_INVESTMENT, ...project.investment } } : {}),
     consumption: {
       ...consumption!,
       hourlyProfile: oldHourly,
@@ -87,7 +104,11 @@ export function getAllProjects(): Project[] {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (!stored) return []
     const projects = JSON.parse(stored) as Project[]
-    return Array.isArray(projects) ? projects.map(withDefaults) : []
+    if (!Array.isArray(projects)) return []
+    // Um projeto guardado com defeito não impede de listar os outros (item 8).
+    return projects.flatMap((project) => {
+      try { return [withDefaults(project)] } catch { return [] }
+    })
   } catch {
     return []
   }
@@ -100,7 +121,8 @@ export function saveProject(project: Project): void {
   const existingIndex = projects.findIndex(p => p.id === project.id)
   
   if (existingIndex >= 0) {
-    projects[existingIndex] = { ...project, updatedAt: new Date().toISOString() }
+    // Regravar mantém a data de criação do projeto (item 8).
+    projects[existingIndex] = { ...project, createdAt: projects[existingIndex].createdAt ?? project.createdAt, updatedAt: new Date().toISOString() }
   } else {
     projects.push(project)
   }
@@ -128,7 +150,8 @@ export function createNewProject(
   generator: GeneratorConfig,
   tariff: TariffConfig,
   analysisMode: AnalysisMode,
-  windowClipping: number
+  windowClipping: number,
+  investment?: InvestmentConfig
 ): Project {
   const now = new Date().toISOString()
   return withDefaults({
@@ -142,6 +165,7 @@ export function createNewProject(
     generator,
     tariff,
     analysisMode,
-    windowClipping
+    windowClipping,
+    ...(investment ? { investment } : {}),
   })
 }

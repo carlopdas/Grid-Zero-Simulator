@@ -46,6 +46,27 @@ export function saveCustomBattery(entry: BatteryCatalogEntry): BatteryCatalogEnt
   return entries
 }
 
+// Junta as baterias personalizadas de um projeto às da biblioteca (item 8 do plano, achado C7). Antes, abrir um
+// projeto trocava a biblioteca inteira pela lista do projeto, e um projeto sem a lista apagava todas. Agora
+// nada é apagado: entram as do projeto que a biblioteca não tem (pelo id), e uma bateria com o mesmo id fica
+// como está na biblioteca. Devolve quantas entraram.
+export function mergeCustomBatteryLists(library: BatteryCatalogEntry[], incoming: unknown): { entries: BatteryCatalogEntry[]; added: number } {
+  const valid = Array.isArray(incoming) ? incoming.filter(isBatteryCatalogEntry) : []
+  const ids = new Set(library.map((entry) => entry.id))
+  const fresh = valid.filter((entry) => !ids.has(entry.id) && ids.add(entry.id))
+  return { entries: [...library, ...fresh], added: fresh.length }
+}
+
+export function mergeCustomBatteries(incoming: unknown): number {
+  if (typeof window === 'undefined') return 0
+  const { entries, added } = mergeCustomBatteryLists(readCustomBatteries(), incoming)
+  if (added > 0) {
+    window.localStorage.setItem(CUSTOM_BATTERIES_STORAGE_KEY, JSON.stringify(entries))
+    window.dispatchEvent(new Event('gridzero:battery-catalog:updated'))
+  }
+  return added
+}
+
 export function replaceCustomBatteries(entries: BatteryCatalogEntry[]): void {
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(CUSTOM_BATTERIES_STORAGE_KEY, JSON.stringify(entries.filter(isBatteryCatalogEntry)))

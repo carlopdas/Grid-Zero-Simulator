@@ -41,7 +41,8 @@ export function resolveInvestment(investment: Partial<InvestmentConfig> | undefi
     totalInvestment,
     annualMaintenanceCost: nonNegative(inv.annualMaintenanceCost, 0),
     annualInterestRate: rate(inv.annualInterestRate, FINANCE_DEFAULTS.annualInterestRate),
-    systemLifespan: finite(inv.systemLifespan) ? Math.max(1, Math.round(inv.systemLifespan)) : FINANCE_DEFAULTS.systemLifespan,
+    // Teto de 100 anos (item 8): uma vida útil enorme, digitada ou vinda de arquivo, travava o fluxo de caixa.
+    systemLifespan: finite(inv.systemLifespan) ? Math.min(100, Math.max(1, Math.round(inv.systemLifespan))) : FINANCE_DEFAULTS.systemLifespan,
     tariffInflation: rate(inv.tariffInflation, FINANCE_DEFAULTS.tariffInflation),
     generalInflation: rate(inv.generalInflation, FINANCE_DEFAULTS.generalInflation),
     batteryReplacementInterval: finite(inv.batteryReplacementInterval) ? Math.max(1, inv.batteryReplacementInterval) : FINANCE_DEFAULTS.batteryReplacementInterval,

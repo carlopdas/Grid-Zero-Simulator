@@ -1,0 +1,89 @@
+import type { BatteryConfig, ConsumptionProfile, GenerationData, GeneratorConfig, IrradianceData, TariffConfig } from './grid-zero-types'
+import { DEFAULT_MONTHLY_IRRADIANCE } from './grid-zero-types'
+import { DAYS_IN_MONTH, generateSolarFromIrradiance, generateSyntheticProfile } from './simulation-engine'
+
+// Estado inicial da tela (movido de components/grid-zero/dashboard.tsx no item 8 do plano, sem mudar valores).
+// A importação de projeto usa os mesmos valores para completar os campos que um arquivo antigo não traz.
+
+export const defaultIrradiance: IrradianceData = {
+  mode: 'monthly',
+  annualAverage: DEFAULT_MONTHLY_IRRADIANCE.reduce((a, b) => a + b, 0) / 12,
+  monthlyValues: [...DEFAULT_MONTHLY_IRRADIANCE]
+}
+
+export const defaultConsumption: ConsumptionProfile = {
+  mode: 'daily',
+  type: 'comercial',
+  dailyConsumption: 100,
+  weeklyConsumption: 700,
+  monthlyConsumption: (100 * 365) / 12,
+  annualConsumption: 36500,
+  hourlyProfile: generateSyntheticProfile('comercial', 100),
+  monthlyProfile: DAYS_IN_MONTH.map((days) => 100 * days)
+}
+
+export const defaultGeneration: GenerationData = {
+  mode: 'synthetic',
+  seasonalityMode: 'auto',
+  hourlyGeneration: generateSolarFromIrradiance(15, 80, defaultIrradiance.annualAverage),
+  installedPower: 15,
+  performanceRatio: 80,
+  irradiance: defaultIrradiance,
+  annualGeneration: 0,
+  monthlyAverage: 0,
+  monthlyGeneration: DEFAULT_MONTHLY_IRRADIANCE.map((irr, index) => {
+    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
+    return generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * daysInMonth
+  })
+}
+
+export const defaultBattery: BatteryConfig = {
+  enabled: false,
+  capacity: 50,
+  chargePower: 10,
+  dischargePower: 10,
+  efficiency: 95,
+  initialSoc: 50,
+  minSoc: 20,
+  maxSoc: 100,
+  dod: 80,
+  quantity: 1,
+  arbitrageEnabled: false,
+  arbitrageMinSoc: 10,
+  arbitrageStrategy: 'auto_optimization',
+  arbitrageDailyLimit: 0,
+  chargeWindowStart: 21.5,
+  chargeWindowEnd: 17.5,
+  dischargeWindowStart: 17.5,
+  dischargeWindowEnd: 21.5,
+  targetSocAtPeakStart: 95,
+  costPerKwh: 1500
+}
+
+export const defaultGenerator: GeneratorConfig = {
+  enabled: false,
+  nominalPower: 20
+}
+
+export const defaultTariff: TariffConfig = {
+  enabled: false,
+  energyRate: 0.85,
+  te: 0.45,
+  tusd: 0.40,
+  peakRate: 2.75,
+  offPeakRate: 0.53,
+  contractedDemand: 0,
+  demandRate: 25,
+  peakHours: { start: 17.5, end: 21.5 },
+  monthlyPeakConsumption: 0,
+  monthlyOffPeakConsumption: 0,
+  currentMonthlyBill: 0,
+  minimumMonthlyBillCost: 0,
+  calculateWithTaxes: false,
+  icmsPercent: 0,
+  pisPercent: 0,
+  cofinsPercent: 0,
+  gridMode: 'zero-export',
+  gdType: 'GD1',
+  compensationFactor: 1.0
+}
