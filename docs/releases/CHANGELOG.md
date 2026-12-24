@@ -1,5 +1,31 @@
 # Histórico de alterações (versão de teste)
 
+## Item 9 do plano: página inicial (24/12/2026)
+
+- A8: a página inicial trazia números, clientes e um depoimento sem nenhuma fonte no projeto: "98.5% de
+  precisão validado com dados reais", "2.4x de retorno médio de ROI", "menos de 3 min", "simulação
+  completa em menos de 2 segundos", a lista "Utilizado por empresas líderes do setor" e o depoimento de um
+  diretor de engenharia. Tudo isso saiu. No lugar das métricas, a página diz o que o simulador faz: um ano hora
+  a hora (8.760 horas, ou 8.784 em ano bissexto), três cenários (sem sistema, só FV e FV com bateria) e
+  Grid Zero ou injeção pela Lei 14.300/2022.
+- A ilustração da tela de resultados mostrava valores de um projeto que não existe (156,2 kWh, 94,7%, ROI
+  de 18,3%) e um endereço de site; agora mostra só os rótulos e as unidades, com a legenda "Ilustração da
+  tela de resultados".
+- Recursos revistos para dizer só o que existe: o simulador não calcula a "capacidade ideal" da bateria nem
+  simula "modo ilha" (Grid Zero é ligado à rede sem exportar), e o relatório é impresso em PDF ou
+  exportado em JSON, com um dia e o resumo dos meses em Excel. A janela de descarga da aba Bateria não muda
+  a simulação: com arbitragem que compra da rede, a bateria descarrega só no horário de ponta; em
+  autoconsumo, a qualquer hora (anotado para o item 11). Saíram "com precisão", "alta precisão" e
+  "gratuitamente".
+- Os botões "Solicitar Demo" e "Agendar Demonstração", que não faziam nada, saíram. Os links "Preços",
+  "Documentação" e "Contato" apontavam para "#" e saíram; "Recursos" e "Como funciona" levam às seções da
+  página. O nome do produto ficou "Grid-Zero Sizing Platform", como no título da página (antes também
+  aparecia "BESS Sizing Platform" e "BESS Platform"), sem o "2024 … Todos os direitos reservados". Os
+  botões ficaram com o link dentro do botão, e não o botão dentro do link, que é HTML inválido.
+- Textos da página com acentos. A descrição do site (`app/layout.tsx`) diz o que o simulador faz, sem
+  "plataforma profissional".
+- Nenhum número do teste de regressão mudou.
+
 ## Item 8 do plano: projetos (23/12/2026)
 
 - C7: o projeto salvo no navegador e o arquivo `.gridzero` passaram a guardar a Análise de Investimento

@@ -8,8 +8,6 @@ import {
   BarChart3, 
   ArrowRight,
   CheckCircle2,
-  Clock,
-  Target,
   Shield,
   ChevronRight
 } from "lucide-react"
@@ -31,36 +29,38 @@ function HeroSection() {
           <div className="text-center lg:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#2563EB]/10 px-4 py-2 text-sm font-medium text-[#2563EB] mb-6">
               <Zap className="h-4 w-4" />
-              Plataforma de Dimensionamento BESS
+              Simulador de bateria, fotovoltaico e gerador
             </div>
             
             <h1 className="text-4xl font-bold tracking-tight text-[#0F172A] sm:text-5xl lg:text-6xl xl:text-7xl">
-              Dimensione sistemas de{" "}
+              Simule sistemas de{" "}
               <span className="text-[#2563EB]">armazenamento de energia</span>{" "}
-              com precisao
+              hora a hora
             </h1>
             
             <p className="mt-6 text-lg leading-8 text-[#64748B] max-w-xl mx-auto lg:mx-0">
-              Simule, analise e otimize projetos de baterias e sistemas fotovoltaicos 
-              com nossa plataforma de engenharia de precisao.
+              Simule um ano inteiro de operação, hora a hora, com bateria, sistema fotovoltaico e gerador a diesel,
+              e compare a fatura e o retorno do investimento com e sem o sistema.
             </p>
             
             <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
-              <Link href="/simulator">
-                <Button 
-                  size="lg" 
-                  className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-8 py-6 text-base rounded-xl transition-all hover:scale-105 hover:shadow-lg hover:shadow-[#2563EB]/25"
-                >
-                  Acessar Simulador
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
               <Button 
+                asChild
+                size="lg" 
+                className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-8 py-6 text-base rounded-xl transition-all hover:scale-105 hover:shadow-lg hover:shadow-[#2563EB]/25"
+              >
+                <Link href="/simulator">
+                  Abrir o simulador
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Link>
+              </Button>
+              <Button 
+                asChild
                 variant="outline" 
                 size="lg" 
                 className="border-[#E2E8F0] text-[#0F172A] hover:bg-[#F8FAFC] px-8 py-6 text-base rounded-xl"
               >
-                Solicitar Demo
+                <a href="#como-funciona">Como funciona</a>
               </Button>
             </div>
           </div>
@@ -77,7 +77,7 @@ function HeroSection() {
                 </div>
                 <div className="flex-1 flex justify-center">
                   <div className="bg-[#F1F5F9] rounded-lg px-4 py-1.5 text-xs text-[#64748B]">
-                    bess-platform.vercel.app
+                    Ilustração da tela de resultados
                   </div>
                 </div>
               </div>
@@ -86,10 +86,11 @@ function HeroSection() {
               <div className="mt-4 space-y-4">
                 {/* KPI row */}
                 <div className="grid grid-cols-3 gap-3">
+                  {/* Só rótulos e unidades: a ilustração não mostra resultado de projeto nenhum (item 9 do plano). */}
                   {[
-                    { label: "Energia Gerada", value: "156.2 kWh", color: "#22C55E" },
-                    { label: "Autoconsumo", value: "94.7%", color: "#2563EB" },
-                    { label: "ROI Estimado", value: "18.3%", color: "#8B5CF6" },
+                    { label: "Geração", value: "kWh/ano", color: "#22C55E" },
+                    { label: "Autoconsumo", value: "%", color: "#2563EB" },
+                    { label: "Economia", value: "R$/ano", color: "#8B5CF6" },
                   ].map((kpi, i) => (
                     <div key={i} className="rounded-xl bg-white border border-[#E2E8F0] p-3">
                       <p className="text-[10px] text-[#64748B] uppercase tracking-wider">{kpi.label}</p>
@@ -124,8 +125,8 @@ function HeroSection() {
                 <CheckCircle2 className="h-5 w-5 text-[#22C55E]" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-[#0F172A]">Simulacao completa</p>
-                <p className="text-xs text-[#64748B]">em menos de 2 segundos</p>
+                <p className="text-sm font-semibold text-[#0F172A]">Todas as horas</p>
+                <p className="text-xs text-[#64748B]">do ano de referência</p>
               </div>
             </div>
           </div>
@@ -137,21 +138,22 @@ function HeroSection() {
 
 // Key Metrics Section
 function MetricsSection() {
+  // O que o simulador faz, sem números de desempenho ou de clientes que não dá para conferir (item 9).
   const metrics = [
     {
-      value: "98.5%",
-      label: "Precisao nas Simulacoes",
-      description: "Validado com dados reais de projetos instalados"
+      value: "Hora a hora",
+      label: "Um ano inteiro",
+      description: "Cada simulação percorre todas as horas do ano de referência (8.760, ou 8.784 em ano bissexto), com dias úteis, feriados e horário de ponta"
     },
     {
-      value: "2.4x",
-      label: "Retorno Medio de ROI",
-      description: "Em projetos dimensionados com nossa plataforma"
+      value: "3 cenários",
+      label: "Sem sistema, só FV e FV com bateria",
+      description: "A economia e o investimento de cada cenário aparecem lado a lado"
     },
     {
-      value: "< 3min",
-      label: "Tempo de Analise",
-      description: "Do input de dados ao relatorio completo"
+      value: "Lei 14.300",
+      label: "Grid Zero ou injeção na rede",
+      description: "Sem exportar, a sobra é cortada; com injeção, ela vira crédito que abate o consumo, com o Fio B que a lei prevê para o tipo de GD"
     }
   ]
   
@@ -180,35 +182,35 @@ function FeaturesSection() {
   const features = [
     {
       icon: Battery,
-      title: "Dimensionamento BESS",
-      description: "Calcule a capacidade ideal de baterias considerando perfil de carga, tarifas e restricoes operacionais."
+      title: "Bateria",
+      description: "Simule o banco de baterias com o perfil de carga, as tarifas, a janela de carga, a descarga no horário de ponta e a arbitragem."
     },
     {
       icon: BarChart3,
-      title: "Analise Economica",
-      description: "Projete economia, payback e ROI com modelos financeiros detalhados e cenarios comparativos."
+      title: "Análise econômica",
+      description: "Veja a fatura do Grupo A antes e depois, a economia, o payback, a TIR e o VPL de cada cenário."
     },
     {
       icon: TrendingUp,
-      title: "Simulacao Grid Zero",
-      description: "Simule operacao em modo ilha com zero exportacao, otimizando autoconsumo e curtailment."
+      title: "Grid Zero ou injeção",
+      description: "Simule a operação ligada à rede sem exportar energia, ou com injeção e créditos pela Lei 14.300/2022."
     },
     {
       icon: Shield,
-      title: "Relatorios Tecnicos",
-      description: "Gere documentacao profissional pronta para apresentar a clientes e investidores."
+      title: "Relatório",
+      description: "Imprima o resumo da simulação em PDF, exporte os resultados em JSON e um dia hora a hora com o resumo dos meses em Excel."
     }
   ]
   
   return (
-    <section className="bg-white px-6 py-20 lg:px-8">
+    <section id="recursos" className="bg-white px-6 py-20 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h2 className="text-3xl font-bold text-[#0F172A] sm:text-4xl">
-            Tudo que voce precisa para dimensionar projetos BESS
+            O que o simulador calcula
           </h2>
           <p className="mt-4 text-lg text-[#64748B]">
-            Ferramentas profissionais de engenharia em uma interface intuitiva
+            Bateria, fotovoltaico, gerador, tarifa e investimento na mesma tela
           </p>
         </div>
         
@@ -236,30 +238,30 @@ function HowItWorksSection() {
   const steps = [
     {
       number: "01",
-      title: "Configure os Dados",
-      description: "Insira o perfil de consumo, geracao FV e especificacoes da bateria"
+      title: "Informe os dados",
+      description: "Perfil de consumo, geração fotovoltaica, bateria, gerador, tarifa e investimento"
     },
     {
       number: "02",
-      title: "Execute a Simulacao",
-      description: "Nossa engine calcula fluxos de energia hora a hora com alta precisao"
+      title: "Simule o ano",
+      description: "O simulador calcula o fluxo de energia de cada hora do ano e a fatura de cada mês"
     },
     {
       number: "03",
-      title: "Analise os Resultados",
-      description: "Visualize KPIs, graficos interativos e exporte relatorios completos"
+      title: "Analise os resultados",
+      description: "Veja os indicadores e os gráficos, compare os cenários e imprima o relatório"
     }
   ]
   
   return (
-    <section className="bg-[#F8FAFC] px-6 py-20 lg:px-8">
+    <section id="como-funciona" className="bg-[#F8FAFC] px-6 py-20 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h2 className="text-3xl font-bold text-[#0F172A] sm:text-4xl">
             Como funciona
           </h2>
           <p className="mt-4 text-lg text-[#64748B]">
-            Tres passos simples para dimensionar seu projeto
+            Três passos para simular o seu projeto
           </p>
         </div>
         
@@ -284,80 +286,27 @@ function HowItWorksSection() {
   )
 }
 
-// Social Proof Section
-function SocialProofSection() {
-  const companies = [
-    "Energia Solar Co.",
-    "GreenPower",
-    "SunTech Brasil",
-    "EcoBattery",
-    "PowerGrid Solutions"
-  ]
-  
-  return (
-    <section className="bg-white px-6 py-16 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <p className="text-center text-sm font-medium text-[#64748B] uppercase tracking-wider mb-8">
-          Utilizado por empresas líderes do setor
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-8 md:gap-16">
-          {companies.map((company, i) => (
-            <div key={i} className="text-xl font-bold text-[#94A3B8] hover:text-[#64748B] transition-colors">
-              {company}
-            </div>
-          ))}
-        </div>
-        
-        {/* Testimonial */}
-        <div className="mt-16 max-w-3xl mx-auto">
-          <div className="bg-[#F8FAFC] rounded-2xl p-8 text-center">
-            <p className="text-lg text-[#0F172A] italic leading-relaxed">
-              &quot;A BESS Sizing Platform reduziu nosso tempo de analise de projetos em 80%. 
-              A precisao das simulacoes e a qualidade dos relatorios impressionam nossos clientes.&quot;
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-4">
-              <div className="h-12 w-12 rounded-full bg-[#2563EB]/10 flex items-center justify-center">
-                <span className="text-lg font-bold text-[#2563EB]">RC</span>
-              </div>
-              <div className="text-left">
-                <p className="font-semibold text-[#0F172A]">Ricardo Costa</p>
-                <p className="text-sm text-[#64748B]">Diretor de Engenharia, SunTech Brasil</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 // CTA Section
 function CTASection() {
   return (
     <section className="bg-[#0F172A] px-6 py-20 lg:px-8">
       <div className="mx-auto max-w-4xl text-center">
         <h2 className="text-3xl font-bold text-white sm:text-4xl lg:text-5xl">
-          Pronto para dimensionar seu proximo projeto?
+          Pronto para simular o seu próximo projeto?
         </h2>
         <p className="mt-6 text-lg text-[#94A3B8]">
-          Acesse nossa plataforma gratuitamente e descubra como otimizar seus projetos de armazenamento de energia.
+          Abra o simulador, informe os dados do projeto e compare os cenários.
         </p>
         <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-          <Link href="/simulator">
-            <Button 
-              size="lg" 
-              className="bg-[#2563EB] hover:bg-[#3B82F6] text-white px-8 py-6 text-base rounded-xl transition-all hover:scale-105"
-            >
-              Comecar Agora
-              <ChevronRight className="ml-2 h-5 w-5" />
-            </Button>
-          </Link>
           <Button 
-            variant="outline" 
+            asChild
             size="lg" 
-            className="border-[#334155] text-white hover:bg-[#1E293B] px-8 py-6 text-base rounded-xl"
+            className="bg-[#2563EB] hover:bg-[#3B82F6] text-white px-8 py-6 text-base rounded-xl transition-all hover:scale-105"
           >
-            Agendar Demonstracao
+            <Link href="/simulator">
+              Abrir o simulador
+              <ChevronRight className="ml-2 h-5 w-5" />
+            </Link>
           </Button>
         </div>
       </div>
@@ -375,18 +324,17 @@ function Footer() {
             <div className="h-10 w-10 rounded-xl bg-[#2563EB] flex items-center justify-center">
               <Battery className="h-5 w-5 text-white" />
             </div>
-            <span className="text-lg font-bold text-white">BESS Sizing Platform</span>
+            <span className="text-lg font-bold text-white">Grid-Zero Sizing Platform</span>
           </div>
           
           <nav className="flex gap-8">
-            <a href="#" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Recursos</a>
-            <a href="#" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Precos</a>
-            <a href="#" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Documentacao</a>
-            <a href="#" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Contato</a>
+            <a href="#recursos" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Recursos</a>
+            <a href="#como-funciona" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Como funciona</a>
+            <Link href="/simulator" className="text-sm text-[#94A3B8] hover:text-white transition-colors">Simulador</Link>
           </nav>
           
           <p className="text-sm text-[#64748B]">
-            2024 BESS Sizing Platform. Todos os direitos reservados.
+            Simulador de armazenamento de energia
           </p>
         </div>
       </div>
@@ -404,21 +352,18 @@ function Navbar() {
             <div className="h-9 w-9 rounded-lg bg-[#2563EB] flex items-center justify-center">
               <Battery className="h-5 w-5 text-white" />
             </div>
-            <span className="text-lg font-bold text-[#0F172A]">BESS Platform</span>
+            <span className="text-lg font-bold text-[#0F172A]">Grid-Zero</span>
           </div>
           
           <nav className="hidden md:flex items-center gap-8">
-            <a href="#" className="text-sm font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">Recursos</a>
-            <a href="#" className="text-sm font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">Precos</a>
-            <a href="#" className="text-sm font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">Documentacao</a>
+            <a href="#recursos" className="text-sm font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">Recursos</a>
+            <a href="#como-funciona" className="text-sm font-medium text-[#64748B] hover:text-[#0F172A] transition-colors">Como funciona</a>
           </nav>
           
           <div className="flex items-center gap-4">
-            <Link href="/simulator">
-              <Button className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg">
-                Acessar Plataforma
-              </Button>
-            </Link>
+            <Button asChild className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg">
+              <Link href="/simulator">Abrir o simulador</Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -436,7 +381,6 @@ export function LandingPage() {
         <MetricsSection />
         <FeaturesSection />
         <HowItWorksSection />
-        <SocialProofSection />
         <CTASection />
       </main>
       <Footer />

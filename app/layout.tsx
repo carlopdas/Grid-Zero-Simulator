@@ -12,7 +12,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'Grid-Zero Sizing Platform | Dimensionamento de Baterias',
-  description: 'Plataforma profissional para dimensionamento tecnico e economico de sistemas de armazenamento de energia (BESS), geracao fotovoltaica e sistemas hibridos.',
+  description: 'Simulador técnico e econômico de sistemas de armazenamento de energia (BESS) com geração fotovoltaica e gerador a diesel, hora a hora ao longo do ano.',
   generator: 'v0.app',
   icons: {
     icon: [
