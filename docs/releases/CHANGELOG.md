@@ -1,5 +1,37 @@
 # Histórico de alterações (versão de teste)
 
+## Item 11a do plano: estado inicial e validação de entradas (24/12/2026)
+
+O item 11 (achados médios) entra em partes, uma de cada vez. Esta é a primeira.
+
+- Estado inicial: o total do ano e a média do mês da geração começavam em 0, embora os 12 meses já estivessem
+  preenchidos. A aba Fotovoltaico mostrava "0 kWh" de média mensal e a primeira simulação avisava "Geração
+  específica 0 kWh/kWp/ano". Agora os dois saem dos 12 meses (22.805 kWh/ano, 1.520 kWh/kWp/ano no padrão), e
+  o aviso de geração específica usa a geração dos 12 meses que o motor usa, não o total guardado.
+- Avisos da bateria só aparecem com a bateria na simulação e quando o campo é usado: o estado inicial, com a
+  bateria desligada, mostrava "A reserva está abaixo do SOC mínimo efetivo"; o SOC inicial só é conferido no
+  modo manual (no automático o campo fica escondido); o SOC alvo só com a carga pela rede; a reserva e a
+  arbitragem sem tarifa só com a arbitragem ligada. A primeira simulação agora não traz aviso nenhum.
+- M8: campos da aba Bateria voltavam ao valor padrão quando se digitava 0 (SOC máximo ia para 100, reserva para
+  10, horas das janelas para 21,5 e 17,5, SOC alvo para 95, custo para R$ 1.500/kWh, quantidade para 1). E as
+  abas Bateria, Tarifa, Fotovoltaico e Gerador aceitavam números negativos. Agora todos os campos numéricos
+  dessas abas usam `lib/number-input.ts`: vazio vale 0 e nada fica negativo; SOC, eficiência, capacidade no
+  fim da vida, PR, degradação, impostos, percentual do Fio B e potência mínima do gerador param em 100; horas
+  em 24; o mês de referência da fatura em 12 (vazio continua sendo a média). O SOC sugerido de um modelo salvo
+  em "Salvar como novo modelo" também para entre 0 e 100. Com quantidade 0, a tela mostra a capacidade de 1
+  unidade, como a simulação usa.
+- Avisos novos: faixa de SOC vazia (SOC máximo que não passa do mínimo), quantidade de baterias abaixo de 1
+  (a simulação usa 1), eficiência 0% e ciclos garantidos em 0 (a perda anual, e a vida útil no modo de troca
+  por ciclos, usam 6.000 ciclos, como antes, mas agora com aviso; no intervalo fixo a vida segue o intervalo).
+- kW negativo num perfil de carga (por exemplo, vindo de um CSV) contava na soma do mês e mudava a escala dos
+  outros dias, embora a hora fosse simulada com carga 0. Agora conta como 0.
+- As perdas e a variação da energia guardada na bateria do resultado usam o banco como o motor o usa (pelo
+  menos 1 unidade, e zero sem a bateria na simulação). Com quantidade 0 saíam diferentes das do fluxo de
+  energia; com a bateria fora da simulação, o gráfico de comparação mostrava perdas de −26 kWh e variação de
+  +26 kWh nos cenários sem bateria, e agora mostra 0.
+- O aviso de gerador que reduz a economia não fala mais de fatura quando a tarifa está desligada.
+- Nenhum número do teste de regressão mudou.
+
 ## Item 10 do plano: fluxo de energia e painel de observações (24/12/2026)
 
 Os dois tinham entrado na versão de teste em 22/12 sem validação técnica. Agora estão conferidos contra o
