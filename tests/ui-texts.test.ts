@@ -36,7 +36,8 @@ const UNACCENTED = [
 const ENGLISH = [/(?<![a-z])(Curtailed|Curtailment)|Peak Shaving|Window Clipping|Máximo Clipping/, /(?<=[\s(>])(curtailed|curtailment)\b(?!\s*[?:=,}])/i, /peak[ _]shaving|window clipping/i]
 
 describe('textos das telas', () => {
-  const files = [...sourceFiles('components'), 'app/layout.tsx']
+  // lib/finance-display.ts guarda os textos das telas de retorno desde o item 13c.
+  const files = [...sourceFiles('components'), 'app/layout.tsx', 'lib/finance-display.ts']
 
   test('sem as palavras sem acento achadas na Etapa 1', () => {
     const found: string[] = []
