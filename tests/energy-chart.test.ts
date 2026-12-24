@@ -244,7 +244,7 @@ describe('resumo do dia', () => {
     assert.ok(Math.abs((summary.loadFromBatteryPct ?? 0) - 40 / 150 * 100) < 1e-9)
     assert.equal(summary.peakDischargeKwh, 30)
     assert.equal(summary.surplusPct, 20)
-    assert.equal(summary.surplusLabel, 'Curtailment')
+    assert.equal(summary.surplusLabel, 'Sobra cortada')
   })
 
   test('com injeção, o último número é a parte injetada', () => {
