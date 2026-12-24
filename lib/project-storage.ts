@@ -29,7 +29,8 @@ export interface Project {
   investment?: InvestmentConfig
 }
 
-const STORAGE_KEY = 'grid-zero-projects'
+export const PROJECTS_STORAGE_KEY = 'grid-zero-projects'
+const STORAGE_KEY = PROJECTS_STORAGE_KEY
 
 // Valores iniciais da Análise de Investimento (os mesmos da tela antes do item 8).
 export const DEFAULT_INVESTMENT: InvestmentConfig = {
