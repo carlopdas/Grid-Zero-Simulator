@@ -565,9 +565,9 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         min={0}
                         max={24}
                         step={0.5}
-                        value={battery.chargeWindowStart ?? 21.5}
+                        value={battery.chargeWindowStart ?? 21}
                         onChange={(e) => onChange({ ...battery, chargeWindowStart: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="21.5"
+                        placeholder="21"
                       />
                       <p className="text-xs text-muted-foreground">
                         Ex: 21.5 = 21:30
@@ -581,9 +581,9 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         min={0}
                         max={24}
                         step={0.5}
-                        value={battery.chargeWindowEnd ?? 17.5}
+                        value={battery.chargeWindowEnd ?? 18}
                         onChange={(e) => onChange({ ...battery, chargeWindowEnd: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="17.5"
+                        placeholder="18"
                       />
                       <p className="text-xs text-muted-foreground">
                         Ex: 17.5 = 17:30
@@ -600,9 +600,9 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         min={0}
                         max={24}
                         step={0.5}
-                        value={battery.dischargeWindowStart ?? 17.5}
+                        value={battery.dischargeWindowStart ?? 18}
                         onChange={(e) => onChange({ ...battery, dischargeWindowStart: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="17.5"
+                        placeholder="18"
                       />
                     </div>
                     <div className="space-y-2">
@@ -613,9 +613,9 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         min={0}
                         max={24}
                         step={0.5}
-                        value={battery.dischargeWindowEnd ?? 21.5}
+                        value={battery.dischargeWindowEnd ?? 21}
                         onChange={(e) => onChange({ ...battery, dischargeWindowEnd: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="21.5"
+                        placeholder="21"
                       />
                     </div>
                   </div>
@@ -659,8 +659,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 <div className="rounded-lg bg-secondary p-3 text-xs text-muted-foreground">
                   <p className="font-medium text-foreground mb-2">Como funciona:</p>
                   <ul className="space-y-1 list-disc list-inside">
-                    <li><strong>Janela de Carga ({battery.chargeWindowStart ?? 21.5}h - {battery.chargeWindowEnd ?? 17.5}h):</strong> Bateria CARREGA da rede (tarifa baixa)</li>
-                    <li><strong>Janela de Descarga ({battery.dischargeWindowStart ?? 17.5}h - {battery.dischargeWindowEnd ?? 21.5}h):</strong> Bateria DESCARREGA (evita tarifa alta)</li>
+                    <li><strong>Janela de Carga ({battery.chargeWindowStart ?? 21}h - {battery.chargeWindowEnd ?? 18}h):</strong> Bateria CARREGA da rede (tarifa baixa)</li>
+                    <li><strong>Janela de Descarga ({battery.dischargeWindowStart ?? 18}h - {battery.dischargeWindowEnd ?? 21}h):</strong> Bateria DESCARREGA (evita tarifa alta)</li>
                     <li><strong>Solar:</strong> Sempre armazenado quando excede consumo</li>
                   </ul>
                 </div>

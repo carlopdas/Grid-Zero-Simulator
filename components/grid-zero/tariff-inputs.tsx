@@ -124,11 +124,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                   <Button type="button" variant="outline" size="sm" disabled={!holidayDraft} onClick={() => { const key = holidayDraft.slice(5); if (key && !(tariff.holidays ?? []).includes(key)) onChange({ ...tariff, holidays: [...(tariff.holidays ?? []), key] }); setHolidayDraft('') }}>Adicionar feriado</Button>
                 </div>
                 <div className="flex flex-wrap gap-2">{(tariff.holidays ?? []).map((holiday) => <Badge key={holiday} variant="secondary" className="gap-2">{holiday}<button type="button" aria-label={`Remover feriado ${holiday}`} onClick={() => onChange({ ...tariff, holidays: (tariff.holidays ?? []).filter((item) => item !== holiday) })}>×</button></Badge>)}</div>
-                <div className="flex items-center gap-2">
-                  <Switch id="includeMovableHolidays" checked={tariff.includeMovableHolidays ?? false} onCheckedChange={(checked) => onChange({ ...tariff, includeMovableHolidays: checked })} />
-                  <Label htmlFor="includeMovableHolidays">Incluir Carnaval, Sexta-feira Santa e Corpus Christi</Label>
-                  <Tooltip><TooltipTrigger asChild><Info className="size-4 cursor-help text-muted-foreground" /></TooltipTrigger><TooltipContent>Conferir com a distribuidora.</TooltipContent></Tooltip>
-                </div>
+                <p className="text-xs text-muted-foreground">Fora da ponta, além de sábados, domingos e dos feriados nacionais da lista da ANEEL: terça-feira de Carnaval, Sexta-feira da Paixão e Corpus Christi (REN ANEEL 1.000/2021). Feriado municipal ou estadual não tira a ponta pela regra da ANEEL; inclua acima só se a distribuidora confirmar.</p>
               </>
             )}
           </section>
@@ -302,7 +298,6 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               />
             </div>
           </div>
-
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2"><Label htmlFor="cipMonthly">CIP (R$/mês)</Label><Input id="cipMonthly" type="number" min={0} value={tariff.cipMonthly ?? 0} onChange={(event) => onChange({ ...tariff, cipMonthly: readNumber(event.target.value) })} /></div>
             <div className="space-y-2"><Label htmlFor="otherFixedMonthly">Outros fixos (R$/mês)</Label><Input id="otherFixedMonthly" type="number" min={0} value={tariff.otherFixedMonthly ?? 0} onChange={(event) => onChange({ ...tariff, otherFixedMonthly: readNumber(event.target.value) })} /></div>
@@ -363,7 +358,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Ponta: {formatTime(tariff.peakHours.start)} - {formatTime(tariff.peakHours.end)} | 
+              Ponta: {formatTime(tariff.peakHours.start)} - {formatTime(tariff.peakHours.end)} ({fmtNum((((tariff.peakHours.end - tariff.peakHours.start) % 24) + 24) % 24, 1)} h{Math.abs((((tariff.peakHours.end - tariff.peakHours.start) % 24) + 24) % 24 - 3) > 1e-9 ? '; a ANEEL prevê 3 h' : ''}) | 
               Fora Ponta: {formatTime(tariff.peakHours.end)} - {formatTime(tariff.peakHours.start)}
             </p>
           </div>
