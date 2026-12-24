@@ -1,5 +1,52 @@
 # Histórico de alterações (versão de teste)
 
+## Item 11c do plano: curva FV, curva importada e troca de modo (24/12/2026)
+
+Terceira parte do item 11 (achados M4 e M6). Detalhes em `docs/engineering/modelo-geracao.md`.
+
+- Uma conta só para a geração (`lib/generation.ts`), usada pelo motor, pela aba Fotovoltaico e pelo aviso de
+  geração específica. Antes o motor lia os totais guardados pela aba, e trocar entre Calculada, Manual e Curva
+  importada não recalculava esses totais. Agora a aba recalcula tudo a cada mudança e o motor não lê os totais.
+- Com a irradiância "anual", a média vale em todos os meses. Antes, mudar a potência ou o PR usava a irradiância
+  de cada mês mesmo nesse modo.
+- Curva do dia (M4): era fixa, das 5 h às 20 h, com geração às 18 h e às 19 h, já dentro da ponta. Agora vem do sol
+  do local (latitude, novo campo na aba; sem ela, −15°): a 15° S, a hora das 18 h fica com menos de 1% do dia e
+  não há geração das 19 h em diante. A energia de cada mês não muda; só a forma do dia.
+- Curva importada (M6): um CSV com todas as horas do ano (com data e hora, ou em ordem a partir de 1º/1 0 h) vira
+  uma série usada hora a hora. Antes todo arquivo virava a média de um dia, repetida o ano inteiro. Com menos
+  horas, continua a média de um dia, e a aba diz qual dos dois foi usado. A série vai no arquivo do projeto.
+- Os modos calculado e manual não sobrescrevem mais a curva de um dia, que agora é só da curva importada: quem
+  importou ou digitou uma curva e trocou de modo a encontra igual ao voltar. No modo de curva importada sem curva
+  dada, a geração usada é a calculada, e a aba diz isso; antes valia uma curva que a tela gerava sozinha.
+- O CSV aceita os nomes de coluna com maiúsculas e acentos ("Data", "Hora", "Geração"). Um arquivo com mais de uma
+  linha na mesma data e hora, ou com horas de minutos diferentes no mesmo arquivo (12:00, 12:15, 12:30; dados de 15
+  minutos, por exemplo), não é importado, e a aba pede um valor por hora.
+- Ano de referência bissexto: fevereiro gera 29 dias, no motor e na aba (antes, os totais da aba tinham 28 dias de
+  fevereiro e o motor os usava). Em 2028, o cenário a gera 228.720 kWh em vez de 228.048 kWh (+0,29%).
+- Números: a energia de cada mês e do ano não muda em nenhum cenário; muda o horário dela. Com menos sol no fim da
+  tarde, a ponta compra mais da rede e a economia cai: no cenário a, a importação na ponta vai de 42.693,5 para
+  44.878,8 kWh/ano e a economia de R$ 105.661,28 para R$ 100.977,58; no cenário b, a economia vai de R$ 180.146,75
+  para R$ 172.024,57, e a descarga da bateria sobe de 26.248,9 para 31.533,3 kWh/ano, porque o meio-dia mais
+  forte sobra mais para carregar. Mudaram 137 dos 266 números da regressão. Conferência: o motor anterior, com a
+  curva nova de cada mês posta como perfil mensal, dá exatamente os mesmos valores hora a hora (2.330.384
+  valores, diferença 0).
+- Ao abrir um projeto salvo, a simulação passa a usar a conta única, e a geração muda quando os totais guardados não
+  batiam com ela:
+  - irradiância "anual" com totais calculados pelos valores de cada mês (mudar a potência ou o PR fazia isso):
+    agora vale a média em todos os meses, como a aba mostra;
+  - trocar de modo depois de digitar a geração manual ou importar uma curva: antes ficavam os totais do modo
+    anterior, e o motor os usava; agora valem os do modo escolhido (por exemplo, 10.000 kWh por mês digitados no
+    Manual e depois Calculada com 150 kWp: de 120.000 para 228.048 kWh/ano);
+  - modo de curva importada sem curva dada: agora a geração calculada (antes, a curva que a tela gerava sozinha);
+  - ano de referência bissexto: fevereiro com 29 dias;
+  - perfil por mês (`monthlyHourlyProfiles`, que a aba nunca gravou e só vinha de arquivo): agora só vale no modo
+    de curva importada, e a soma de cada perfil passa a ser a energia do dia (antes era só a forma, e a energia vinha
+    dos totais guardados).
+  O resumo guardado no projeto é refeito na primeira mudança na aba.
+- Testes com números do cenário que dependem da curva foram atualizados: energia do gerador no cenário d
+  (44.878,816 kWh), energia compensada do cenário h (87.884,656 kWh), ciclos garantidos do teste de troca da
+  bateria (escolhidos pela descarga do cenário) e o banco grande do teste de bateria pouco usada (1.500 kWh).
+
 ## Item 11b do plano: calendário da ponta e ponta de 3 h (24/12/2026)
 
 Segunda parte do item 11. A regra é a da REN ANEEL 1.000/2021, art. 2º, XXXVIII, "a", na redação da REN
