@@ -1,5 +1,42 @@
 # Histórico de alterações (versão de teste)
 
+## Item 12 do plano: chaves das séries no Perfil energético diário (24/12/2026)
+
+Melhoria só de tela; o motor não mudou. Vale no gráfico da aba Resultados e no modo Gráfico da aba Simulação.
+
+- Visões prontas: Visão do cliente (padrão: a carga do cliente e o que a atende, ou seja, solar útil, descarga da
+  bateria, gerador e importação da rede, cada um quando o projeto tem), Bateria, Solar, Rede e Tudo. Escolher uma só
+  preenche os botões; mexer num botão mostra "Personalizada". As preferências valem para todos os projetos: uma visão
+  salva sem série neste projeto (Bateria num projeto sem bateria) abre na Visão do cliente.
+- Botões das séries agrupados em Carga, Solar, Bateria, Rede e Gerador, com a cor da série e o total do dia em kWh
+  (o do SOC mostra o mínimo e o máximo do dia, em %). Clique mostra ou esconde; clique duplo ou Shift com clique
+  (Shift com Enter no teclado) deixa só a série; passar o mouse ou o foco do teclado num botão destaca a série e apaga
+  as outras (no toque não há destaque, para não ficar preso). Só aparecem as séries que o projeto tem: sem bateria,
+  nenhuma da bateria; sem compra da rede, sem a carga da bateria pela rede; com injeção, a injeção no lugar do corte;
+  o gerador quando ligado. Uma série com energia no dia mostrado sempre tem botão, mesmo vinda de uma simulação
+  anterior às entradas atuais. Os totais são a soma das horas do dia, a mesma conta da linha TOTAL da tabela.
+- Linhas ou Áreas empilhadas. Nas áreas, o que atende a carga fica empilhado (solar útil, descarga, gerador e rede),
+  com a linha da carga do cliente por cima. A camada da rede tem o mesmo total do botão da importação: o que passa da
+  linha da carga é o que foi comprado para a bateria; com o botão da carga da bateria pela rede ligado, essa parte
+  ganha camada e cor próprias; com ele desligado, uma nota sob o gráfico explica a parte acima da linha. Se uma fonte
+  da carga com energia no dia estiver escondida, a tela avisa que a pilha não chega à linha da carga. O SOC continua em
+  linha no eixo da direita.
+- Resumo do dia sob o gráfico: autoconsumo ((solar útil + carga solar da bateria) ÷ solar original), carga coberta
+  pelo solar, carga coberta pela bateria, energia tirada da ponta (o que a bateria entregou nas horas de ponta) e o
+  corte sobre o solar original (com injeção, a parte injetada). Sem sol ou sem bateria, o número fica em branco.
+- Visão, séries e forma ficam salvas no navegador (`gridzero:ui:energy-chart`, `lib/use-chart-prefs.ts`), lidas só
+  no cliente, sem aviso de hidratação. A escolha Tabela ou Gráfico da aba Simulação passou a ser lida do mesmo jeito.
+- Cor própria para o gerador: `--chart-generator` (ocre, `#a16207`) em `app/globals.css` e `lib/chart-colors.ts`,
+  usada no gráfico, no fluxo de energia, na cascata da economia e no cartão do gerador. Antes era vermelho (o mesmo do
+  corte) num lugar e laranja em outro.
+- Tabela da Simulação: colunas Gerador e Injeção quando o projeto tem. A planilha do dia ganhou a coluna Injeção.
+- PNG: a imagem leva os botões das séries que aparecem, o gráfico e o resumo; o nome do arquivo leva o dia.
+- Título e descrição do gráfico com acento.
+- Observação: as cores que já existiam têm três verdes próximos (carga solar da bateria, SOC e descarga) e azul e
+  roxo difíceis de separar para quem não distingue bem as cores. Os botões com nome e total e o nome na dica do
+  gráfico dizem qual é a série; trocar a paleta fica para uma decisão à parte.
+- Números: nenhum dos 266 valores da regressão mudou.
+
 ## Item 11e do plano: sol guardado para a ponta e reserva da arbitragem (24/12/2026)
 
 Quinta parte do item 11 (achados M1 e M2). Detalhes em `docs/engineering/modelo-bess.md`.
