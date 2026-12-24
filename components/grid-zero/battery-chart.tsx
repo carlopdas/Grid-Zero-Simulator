@@ -16,7 +16,7 @@ import {
   Brush
 } from "recharts"
 import { Battery } from "lucide-react"
-import { fmtFixed } from "@/lib/format"
+import { fmtFixed, fmtNum } from "@/lib/format"
 
 interface BatteryChartProps {
   data: HourlySimulationResult[]
@@ -105,7 +105,7 @@ export function BatteryChart({ data, minSoc }: BatteryChartProps) {
                 stroke="oklch(0.6 0.2 25)" 
                 strokeDasharray="5 5" 
                 label={{ 
-                  value: `SOC Min (${minSoc}%)`, 
+                  value: `SOC mín. (${fmtNum(minSoc, 2)}%)`, 
                   position: 'insideRight',
                   fill: 'oklch(0.6 0.2 25)',
                   fontSize: 11

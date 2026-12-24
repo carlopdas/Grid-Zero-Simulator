@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BatteryCatalogEntry, BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
-import { effectiveMinSoc, type BatteryLife } from "@/lib/finance"
+import { effectiveMinSoc, socBelow, type BatteryLife } from "@/lib/finance"
 import { fmtNum, fmtFixed } from "@/lib/format"
 import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp, RotateCcw, ChevronsUpDown, CheckIcon, Link2 } from "lucide-react"
 import { BATTERY_CATALOG, readCustomBatteries, saveCustomBattery } from "@/lib/battery-catalog"
@@ -39,7 +39,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
   const totalCapacity = battery.capacity * Math.max(1, battery.quantity ?? 1)
   const usefulEnergy = totalCapacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)
   const deliveredEnergy = usefulEnergy * Math.sqrt(Math.max(0, battery.efficiency / 100))
-  const initialSocBelowMinimum = battery.initialSoc < minimumEffectiveSoc
+  const initialSocBelowMinimum = socBelow(battery.initialSoc, minimumEffectiveSoc)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [parsing, setParsing] = useState(false)
   const [parseError, setParseError] = useState<string | null>(null)
@@ -397,7 +397,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
               {battery.socMode === 'manual' ? <>
                 <Label htmlFor="initialSoc">SOC Inicial manual (%)</Label>
                 <Input id="initialSoc" type="number" min={minimumEffectiveSoc} max={battery.maxSoc} step={1} value={battery.initialSoc ?? ''} aria-invalid={initialSocBelowMinimum || battery.initialSoc > battery.maxSoc} className={initialSocBelowMinimum ? 'border-amber-500' : ''} onChange={(e) => onChange({ ...battery, initialSoc: readNumber(e.target.value, { max: 100 }) })} />
-                {initialSocBelowMinimum && <p className="text-xs text-amber-700 dark:text-amber-300">SOC inicial {battery.initialSoc}% abaixo do mínimo efetivo {minimumEffectiveSoc}%: usando {minimumEffectiveSoc}%.</p>}
+                {initialSocBelowMinimum && <p className="text-xs text-amber-700 dark:text-amber-300">SOC inicial {fmtNum(battery.initialSoc, 2)}% abaixo do mínimo efetivo {fmtNum(minimumEffectiveSoc, 2)}%: usando {fmtNum(minimumEffectiveSoc, 2)}%.</p>}
               </> : <div className="rounded-lg bg-secondary p-3"><p className="text-sm font-medium">SOC inicial calculado: {Number.isFinite(initialSocCalculated) ? `${fmtFixed(initialSocCalculated, 1)}%` : 'calculando…'}</p><p className="text-xs text-muted-foreground">{socIterations} iterações até ciclo estável</p></div>}
             </div>
             <div className="space-y-2">
@@ -435,7 +435,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
               {fmtFixed(((battery.capacity || 0) * (battery.quantity || 1)), 1)} kWh
             </p>
             <p className="text-xs text-muted-foreground">
-              {battery.quantity || 1} x {battery.capacity || 0} kWh = {fmtFixed(((battery.capacity || 0) * (battery.quantity || 1)), 1)} kWh total
+              {battery.quantity || 1} x {fmtNum(battery.capacity || 0, 2)} kWh = {fmtFixed(((battery.capacity || 0) * (battery.quantity || 1)), 1)} kWh total
             </p>
           </div>
 
