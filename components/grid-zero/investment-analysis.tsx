@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { BatteryConfig, EconomicResults, InvestmentConfig, GenerationData, AnalysisMode, ScenarioResult } from "@/lib/grid-zero-types"
 import { FINANCE_DEFAULTS, resolveInvestment } from "@/lib/finance"
 import { investmentScreen } from "@/lib/finance-display"
-import { fmtNum } from "@/lib/format"
+import { fmtNum, fmtFixed } from "@/lib/format"
 import { 
   LineChart, 
   Line, 
@@ -185,7 +185,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
                     tick={{ fontSize: 11 }}
                     tickLine={false}
                     axisLine={false}
-                    tickFormatter={(value) => `R$${(value / 1000).toFixed(0)}k`}
+                    tickFormatter={(value) => `R$${fmtFixed((value / 1000), 0)}k`}
                   />
                   <Tooltip 
                     contentStyle={{

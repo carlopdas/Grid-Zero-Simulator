@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { TariffConfig, GDType, GridMode, ConsumptionProfile, MonthAgg, MONTH_NAMES } from "@/lib/grid-zero-types"
 import { fioBSharePercent, lawFioBSharePercent, postoConsumptionCheck, POSTO_CHECK_TOLERANCE_PERCENT } from "@/lib/bill"
-import { fmtNum } from "@/lib/format"
+import { fmtNum, fmtFixed } from "@/lib/format"
 import { buildYear } from "@/lib/calendar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -274,7 +274,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                       <Input id="cofinsPercent" type="number" min={0} max={99} step={0.01} value={tariff.cofinsPercent ?? 0} onChange={(event) => onChange({ ...tariff, cofinsPercent: readNumber(event.target.value, { max: 100 }) })} />
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">Tarifa final = (TE + TUSD) ÷ (1 − (ICMS + PIS + COFINS)). Ponta: R$ {peakFinalRate.toFixed(5)}/kWh; fora ponta: R$ {offPeakFinalRate.toFixed(5)}/kWh.</p>
+                  <p className="text-xs text-muted-foreground">Tarifa final = (TE + TUSD) ÷ (1 − (ICMS + PIS + COFINS)). Ponta: R$ {fmtFixed(peakFinalRate, 5)}/kWh; fora ponta: R$ {fmtFixed(offPeakFinalRate, 5)}/kWh.</p>
                   {totalTaxPercent >= 100 && <p role="alert" className="text-xs text-destructive">A soma dos impostos precisa ser menor que 100%.</p>}
                 </div>
               )}
@@ -326,7 +326,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
           </Collapsible>
 
           <section className="space-y-3 rounded-xl border border-border p-4" aria-labelledby="bill-review-title">
-            <div className="flex items-center justify-between gap-3"><Label id="bill-review-title" className="text-base font-semibold">Conferência da fatura</Label><span className={`text-sm font-medium ${billDifference === null ? 'text-muted-foreground' : Math.abs(billDifference) <= 10 ? 'text-primary' : 'text-amber-600'}`}>{billDifference === null ? '—' : `${billDifference > 0 ? '+' : ''}${billDifference.toFixed(1)}%`}</span></div>
+            <div className="flex items-center justify-between gap-3"><Label id="bill-review-title" className="text-base font-semibold">Conferência da fatura</Label><span className={`text-sm font-medium ${billDifference === null ? 'text-muted-foreground' : Math.abs(billDifference) <= 10 ? 'text-primary' : 'text-amber-600'}`}>{billDifference === null ? '—' : `${billDifference > 0 ? '+' : ''}${fmtFixed(billDifference, 1)}%`}</span></div>
             <div className="grid gap-3 sm:grid-cols-2"><p className="rounded-lg bg-secondary p-3 text-sm">Estimada sem o sistema: <strong>{estimatedBill === null ? '—' : `R$ ${estimatedBill.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}`}</strong></p><p className="rounded-lg bg-secondary p-3 text-sm">Informada: <strong>R$ {tariff.currentMonthlyBill.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}</strong></p></div>
             {Math.abs(billDifference ?? 0) > 10 && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">A fatura estimada diverge mais de 10% da informada. Confira tarifas e consumo.</p>}
             {referenceMonth && <div className="grid gap-2 text-sm sm:grid-cols-2">{referenceMonth.billBefore.lines.map((line) => <div key={line.key} className="flex justify-between gap-2 border-b border-border py-1"><span>{line.label}</span><span>R$ {line.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}</span></div>)}</div>}
@@ -488,16 +488,16 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               </div>
               <div>
                 <span className="text-muted-foreground">Tarifa Ponta: </span>
-                <span className="font-medium text-foreground">R$ {peakFinalRate.toFixed(5)}/kWh</span>
+                <span className="font-medium text-foreground">R$ {fmtFixed(peakFinalRate, 5)}/kWh</span>
               </div>
               <div>
                 <span className="text-muted-foreground">Tarifa Fora Ponta: </span>
-                <span className="font-medium text-foreground">R$ {offPeakFinalRate.toFixed(5)}/kWh</span>
+                <span className="font-medium text-foreground">R$ {fmtFixed(offPeakFinalRate, 5)}/kWh</span>
               </div>
               <div>
                 <span className="text-muted-foreground">Diferença Ponta/FP: </span>
                 <span className="font-bold text-amber-600 dark:text-amber-400">
-                  R$ {((tariff.peakRate || 0) - (tariff.offPeakRate || 0)).toFixed(2)}/kWh
+                  R$ {fmtFixed(((tariff.peakRate || 0) - (tariff.offPeakRate || 0)), 2)}/kWh
                 </span>
               </div>
               <div>

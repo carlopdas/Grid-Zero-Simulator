@@ -16,6 +16,7 @@ import {
   Legend
 } from "recharts"
 import { Calendar } from "lucide-react"
+import { fmtFixed } from "@/lib/format"
 
 interface MonthlyChartProps {
   results: SimulationResults
@@ -156,31 +157,31 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Geração Anual</p>
             <p className="text-lg font-bold text-amber-500">
-              {(chartData.reduce((sum, d) => sum + d['Geração Solar'], 0) / 1000).toFixed(1)} MWh
+              {fmtFixed((chartData.reduce((sum, d) => sum + d['Geração Solar'], 0) / 1000), 1)} MWh
             </p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Consumo Anual</p>
             <p className="text-lg font-bold text-blue-500">
-              {(chartData.reduce((sum, d) => sum + d['Consumo'], 0) / 1000).toFixed(1)} MWh
+              {fmtFixed((chartData.reduce((sum, d) => sum + d['Consumo'], 0) / 1000), 1)} MWh
             </p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Importação Anual</p>
             <p className="text-lg font-bold text-slate-500">
-              {(chartData.reduce((sum, d) => sum + d['Importação Rede'], 0) / 1000).toFixed(1)} MWh
+              {fmtFixed((chartData.reduce((sum, d) => sum + d['Importação Rede'], 0) / 1000), 1)} MWh
             </p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Descarga Bateria Anual</p>
             <p className="text-lg font-bold text-slate-500">
-              {(chartData.reduce((sum, d) => sum + d['Descarga da Bateria'], 0) / 1000).toFixed(1)} MWh
+              {fmtFixed((chartData.reduce((sum, d) => sum + d['Descarga da Bateria'], 0) / 1000), 1)} MWh
             </p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground uppercase">Sobra Cortada Anual</p>
             <p className="text-lg font-bold text-red-500">
-              {(chartData.reduce((sum, d) => sum + d['Sobra cortada'], 0) / 1000).toFixed(1)} MWh
+              {fmtFixed((chartData.reduce((sum, d) => sum + d['Sobra cortada'], 0) / 1000), 1)} MWh
             </p>
           </div>
         </div>

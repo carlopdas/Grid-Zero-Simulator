@@ -13,6 +13,7 @@ import Papa from "papaparse"
 import { readNumber } from "@/lib/number-input"
 import { averageDayCurve, daysInMonths, DEFAULT_LATITUDE, parseGenerationRows, parseLatitude, resolveGeneration, withGenerationTotals } from "@/lib/generation"
 import { isOldExcel, isXlsx, readXlsxRecords } from "@/lib/spreadsheet"
+import { fmtFixed } from "@/lib/format"
 
 interface GenerationInputsProps {
   generation: GenerationData
@@ -271,7 +272,7 @@ export function GenerationInputs({ generation, onChange, referenceYear }: Genera
               </div>
               {generation.irradiance.annualAverage > 0 && (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Média calculada: <span className="font-medium">{generation.irradiance.annualAverage.toFixed(2)} kWh/m²/dia</span>
+                  Média calculada: <span className="font-medium">{fmtFixed(generation.irradiance.annualAverage, 2)} kWh/m²/dia</span>
                 </p>
               )}
             </TabsContent>
@@ -360,7 +361,7 @@ export function GenerationInputs({ generation, onChange, referenceYear }: Genera
 
         <section className="flex flex-col gap-3 rounded-xl border border-border p-4" aria-label="Geração mensal em kWh">
           <p className="text-sm font-medium text-muted-foreground">Geração mensal</p>
-          <div className="grid h-32 grid-cols-12 items-end gap-2">{MONTH_NAMES.map((month, index) => { const max = Math.max(1, ...resolved.monthlyKwh); const height = (resolved.monthlyKwh[index] ?? 0) / max * 100; return <div key={month} className="flex h-full flex-col items-center justify-end gap-1"><div title={`${month}: ${(resolved.monthlyKwh[index] ?? 0).toFixed(1)} kWh`} className="w-full rounded-t bg-[var(--chart-solar)]" style={{ height: `${Math.max(2, height)}%` }} /><span className="text-[10px] text-muted-foreground">{month.slice(0, 3)}</span></div> })}</div>
+          <div className="grid h-32 grid-cols-12 items-end gap-2">{MONTH_NAMES.map((month, index) => { const max = Math.max(1, ...resolved.monthlyKwh); const height = (resolved.monthlyKwh[index] ?? 0) / max * 100; return <div key={month} className="flex h-full flex-col items-center justify-end gap-1"><div title={`${month}: ${fmtFixed((resolved.monthlyKwh[index] ?? 0), 1)} kWh`} className="w-full rounded-t bg-[var(--chart-solar)]" style={{ height: `${Math.max(2, height)}%` }} /><span className="text-[10px] text-muted-foreground">{month.slice(0, 3)}</span></div> })}</div>
           <p className="text-sm">Geração específica: <strong>{specificYield === null ? 'não aplicável no modo manual' : `${specificYield.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh/kWp/ano`}</strong>{specificYield !== null && (specificYield < 1100 || specificYield > 2000) && <span className="ml-2 text-amber-700 dark:text-amber-300">Fora de 1.100–2.000; confira entradas.</span>}</p>
         </section>
         {/* Summary */}
@@ -368,13 +369,13 @@ export function GenerationInputs({ generation, onChange, referenceYear }: Genera
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Geração Diária</p>
             <p className="gradient-value text-lg font-semibold">
-              {(generationAnnual / daysInMonths(referenceYear).reduce((a, b) => a + b, 0)).toFixed(1)} kWh
+              {fmtFixed((generationAnnual / daysInMonths(referenceYear).reduce((a, b) => a + b, 0)), 1)} kWh
             </p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Geração Mensal</p>
             <p className="gradient-value text-lg font-semibold">
-              {(resolved.annualKwh / 12).toFixed(0)} kWh
+              {fmtFixed((resolved.annualKwh / 12), 0)} kWh
             </p>
           </div>
         </div>
