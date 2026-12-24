@@ -7,13 +7,12 @@ import { buildYear } from '../lib/calendar'
 import { makeInputs } from './helpers/fixtures'
 import { ANEEL_NON_PEAK_HOLIDAYS_2026 } from './helpers/reference'
 
-const todo = (code: string, item: string) => ({ todo: `${code} · plano item ${item}` })
+// Nenhum problema conhecido está aberto agora. Para um novo, use: test('…', { todo: 'código · plano item N' }, () => …)
 
 describe('problemas conhecidos da Etapa 1 (todo até a correção)', () => {
-  // Testa o calendário com os feriados móveis ligados. No padrão (desligado), 17/02, 03/04 e 04/06
-  // contam como dias úteis: se o padrão passa a ser ligado é decisão do item 11 (registrada no doc de testes).
-  test('M3: dias úteis de ponta seguem a ANEEL (terça de Carnaval, Paixão e Corpus Christi fora; segunda de Carnaval dentro)', todo('M3', '11'), () => {
-    const inp = makeInputs({ movableHolidays: true })
+  // M3 corrigido no item 11b: o calendário segue a ANEEL sempre, sem depender de chave. Virou teste obrigatório.
+  test('M3: dias úteis de ponta seguem a ANEEL (terça de Carnaval, Paixão e Corpus Christi fora; segunda de Carnaval dentro)', () => {
+    const inp = makeInputs()
     const year = buildYear(2026, inp.tariff, inp.consumption)
     const wrong = year.filter((d) => {
       const key = d.date.slice(5)

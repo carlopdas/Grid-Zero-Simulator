@@ -86,9 +86,10 @@ describe('gerador a diesel', () => {
     assert.ok(Math.abs(e.savingsCapPercent - 100) < 1e-6, '% da fatura medido na fatura, sem o diesel')
   })
 
-  test('energia evitada pelo gerador no cenário d: 43.206,916 kWh × R$ 2,75 ÷ 12 meses', () => {
+  // Item 11b: 250 dias úteis de ponta em 2026 (antes 253, com terça de Carnaval, Paixão e Corpus Christi).
+  test('energia evitada pelo gerador no cenário d: 42.693,517 kWh × R$ 2,75 ÷ 12 meses', () => {
     const e = runScenario('d').result.economic
-    assert.ok(Math.abs((e.generatorEnergySavings ?? 0) - 43206.916 * 2.75 / 12) < 0.01, `${e.generatorEnergySavings}`)
+    assert.ok(Math.abs((e.generatorEnergySavings ?? 0) - 42693.517 * 2.75 / 12) < 0.01, `${e.generatorEnergySavings}`)
   })
 
   test('com gerador, os cenários com sistema dizem que ele está incluído; "Sem sistema" não', () => {
@@ -125,10 +126,10 @@ describe('gerador a diesel', () => {
     assert.ok(r.warnings.some((w) => w.id === 'generator-no-fuel-price'))
   })
 
-  test('horas ligado e partidas: d liga as 3 horas de ponta dos 253 dias úteis; d2 conta partidas na série corrida', () => {
+  test('horas ligado e partidas: d liga as 3 horas de ponta dos 250 dias úteis; d2 conta partidas na série corrida', () => {
     const d = runScenario('d').result
-    assert.equal(d.generatorHours, 759)
-    assert.equal(d.generatorStarts, 253)
+    assert.equal(d.generatorHours, 750)
+    assert.equal(d.generatorStarts, 250)
     // d2: ligado à noite e de madrugada, uma partida atravessa a meia-noite (contando dia a dia daria 474).
     // O ano se repete, então 31/12 23h → 01/01 0h não é partida nova.
     assert.equal(runScenario('d2').result.generatorStarts, 213)

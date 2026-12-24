@@ -56,3 +56,25 @@ describe('validação de entradas', () => {
     assert.ok(ids(res.warnings).includes('grid-charge-shortfall'))
   })
 })
+
+// Item 11b (M3): a REN ANEEL 1.000/2021 define a ponta com 3 horas consecutivas.
+describe('horário de ponta de 3 h', () => {
+  const peakIds = (start: number, end: number, enabled = true) => {
+    const inp = makeInputs()
+    inp.tariff.enabled = enabled
+    inp.tariff.peakHours = { start, end }
+    return validateInputs(inp).filter((w) => w.id === 'peak-not-3h')
+  }
+  test('3 h não avisa, inclusive com meia hora e virando a meia-noite', () => {
+    assert.equal(peakIds(18, 21).length, 0)
+    assert.equal(peakIds(17.5, 20.5).length, 0)
+    assert.equal(peakIds(22, 1).length, 0)
+  })
+  test('4 h avisa com a duração, como informação', () => {
+    const w = peakIds(17.5, 21.5)
+    assert.equal(w.length, 1)
+    assert.equal(w[0].severity, 'info')
+    assert.match(w[0].message, /4 h\. Pela REN ANEEL 1\.000\/2021 a ponta tem 3 horas/)
+  })
+  test('sem tarifa não avisa', () => assert.equal(peakIds(17.5, 21.5, false).length, 0))
+})
