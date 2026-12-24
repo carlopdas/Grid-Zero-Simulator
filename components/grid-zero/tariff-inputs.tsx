@@ -196,7 +196,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Total informado: {((tariff.monthlyPeakConsumption || 0) + (tariff.monthlyOffPeakConsumption || 0)).toLocaleString()} kWh/mês
+              Total informado: {fmtNum((tariff.monthlyPeakConsumption || 0) + (tariff.monthlyOffPeakConsumption || 0))} kWh/mês
             </p>
             {/* Item 11d: estes dois campos não entram na simulação; a tela compara com a carga simulada. */}
             <p className="text-xs text-muted-foreground">
