@@ -52,10 +52,10 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <AlertCircle className="mb-4 h-12 w-12 text-muted-foreground" />
             <p className="text-lg font-medium text-foreground">
-              Tarifas não configuradas
+              Tarifa desligada
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Configure as tarifas na aba correspondente para visualizar a análise econômica
+              A tarifa está desligada, então o simulador não calcula fatura, economia nem retorno. Ligue a tarifa na aba Tarifas.
             </p>
           </div>
         </CardContent>

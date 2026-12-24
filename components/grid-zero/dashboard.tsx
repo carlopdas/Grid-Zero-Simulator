@@ -470,7 +470,7 @@ export function GridZeroDashboard() {
                   </CollapsibleContent>
                 </div>
               </Collapsible>}
-              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} />
+              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} tariffEnabled={tariff.enabled} />
               <KPICards 
                 results={results} 
                 batteryEnabled={battery.enabled}
@@ -523,7 +523,7 @@ export function GridZeroDashboard() {
                 tariff={tariff}
                 analysisMode={analysisMode}
               />
-              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} />
+              <ScenarioComparison results={results} battery={battery} generation={generation} investment={investment} analysisMode={analysisMode} tariffEnabled={tariff.enabled} besideInvestment />
               <InvestmentAnalysis
                 economic={results.economic}
                 battery={battery}
@@ -531,6 +531,7 @@ export function GridZeroDashboard() {
                 generation={generation}
                 analysisMode={analysisMode}
                 scenarios={results.scenarios}
+                tariffEnabled={tariff.enabled}
                 onInvestmentChange={setInvestment}
               />
               </TabErrorBoundary>

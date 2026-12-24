@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { BatteryConfig, EconomicResults, InvestmentConfig, GenerationData, AnalysisMode, ScenarioResult } from "@/lib/grid-zero-types"
-import { buildScenarioFinance, FINANCE_DEFAULTS, financeForMode, resolveInvestment } from "@/lib/finance"
+import { FINANCE_DEFAULTS, resolveInvestment } from "@/lib/finance"
+import { investmentScreen } from "@/lib/finance-display"
 import { fmtNum } from "@/lib/format"
 import { 
   LineChart, 
@@ -31,6 +32,8 @@ interface InvestmentAnalysisProps {
   generation: GenerationData
   analysisMode: AnalysisMode
   scenarios?: { pvOnly: ScenarioResult; pvBess: ScenarioResult }
+  /** Sem tarifa não há economia: os indicadores dizem isso em vez de mostrar números só dos custos (item 13c). */
+  tariffEnabled: boolean
 }
 
 function formatCurrency(value: number): string {
@@ -39,22 +42,12 @@ function formatCurrency(value: number): string {
 
 const SCENARIO_NAME: Record<AnalysisMode, string> = { 'load-only': 'Sem sistema (sem economia)', 'pv-only': 'Só FV', 'pv-bess': 'FV + bateria' }
 
-export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange, generation, analysisMode, scenarios }: InvestmentAnalysisProps) {
+export function InvestmentAnalysis({ economic, battery, investment, onInvestmentChange, generation, analysisMode, scenarios, tariffEnabled }: InvestmentAnalysisProps) {
   // Um fluxo só (lib/finance.ts): os indicadores, o gráfico e a tabela leem a mesma série que a comparação de cenários.
-  const annualSavings = economic.annualSavings ?? 0
   const resolved = resolveInvestment(investment)
-  const financeInput = {
-    scenarios: scenarios ?? { pvOnly: { label: '', annualSavings: 0, monthlySavings: 0, annualBillBefore: 0, annualBillAfter: 0 }, pvBess: { label: '', annualSavings: 0, monthlySavings: 0, annualBillBefore: 0, annualBillAfter: 0 } },
-    battery, generation, investment,
-  }
-  const finance = financeForMode(analysisMode, buildScenarioFinance(financeInput), financeInput)
+  const { finance, view } = investmentScreen({ economic, battery, investment, generation, analysisMode, scenarios, tariffEnabled })
   const scenarioName = analysisMode === 'pv-bess' && !battery.enabled ? 'Só FV (bateria desligada)' : SCENARIO_NAME[analysisMode]
-  const simplePayback = finance.paybackYear
-  const discountedPayback = finance.discountedPaybackYear
-  const irr = finance.irr === null ? null : finance.irr * 100
-  const npv = finance.npv
-  const roi = finance.roi
-  const profitabilityIndex = finance.profitabilityIndex
+  const toneClass = { positive: 'text-green-600 dark:text-green-400', negative: 'text-red-600 dark:text-red-400', muted: 'text-muted-foreground' }[view.npvTone]
   const chartData = finance.rows.map((row) => ({
     ano: row.year,
     'Fluxo Acumulado': Math.round(row.cumulative),
@@ -127,7 +120,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <Clock className="mx-auto mb-1 h-5 w-5 text-amber-600 dark:text-amber-400" />
             <p className="text-xs text-muted-foreground">Payback Simples</p>
             <p className="text-xl font-bold text-amber-600 dark:text-amber-400">
-              {simplePayback === null ? 'Não se paga' : `${simplePayback.toFixed(1)} anos`}
+              {view.payback}
             </p>
           </div>
           
@@ -135,7 +128,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <Target className="mx-auto mb-1 h-5 w-5 text-blue-600 dark:text-blue-400" />
             <p className="text-xs text-muted-foreground">Payback Descontado</p>
             <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
-              {discountedPayback === null ? 'Não se paga' : `${discountedPayback.toFixed(1)} anos`}
+              {view.discountedPayback}
             </p>
           </div>
           
@@ -143,15 +136,15 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <Percent className="mx-auto mb-1 h-5 w-5 text-green-600 dark:text-green-400" />
             <p className="text-xs text-muted-foreground">TIR</p>
             <p className="text-xl font-bold text-green-600 dark:text-green-400">
-              {irr !== null ? `${irr.toFixed(1)}%` : '-'}
+              {view.irr}
             </p>
           </div>
           
           <div className="rounded-xl bg-purple-50 dark:bg-purple-900/20 p-4 text-center">
             <DollarSign className="mx-auto mb-1 h-5 w-5 text-purple-600 dark:text-purple-400" />
             <p className="text-xs text-muted-foreground">VPL</p>
-            <p className={`text-xl font-bold ${npv >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-              R$ {npv >= 0 ? '' : '-'}{Math.abs(npv / 1000).toFixed(0)}k
+            <p className={`text-xl font-bold ${toneClass}`}>
+              {view.npv}
             </p>
           </div>
           
@@ -159,16 +152,22 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <TrendingUp className="mx-auto mb-1 h-5 w-5 text-teal-600 dark:text-teal-400" />
             <p className="text-xs text-muted-foreground">ROI</p>
             <p className="text-xl font-bold text-teal-600 dark:text-teal-400">
-              {roi === null ? '-' : `${roi.toFixed(0)}%`}
+              {view.roi}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Índice de lucratividade (VPL/investimento): {profitabilityIndex === null ? '-' : `${profitabilityIndex.toFixed(2)}x`}
+              Índice de lucratividade (VPL/investimento): {view.profitabilityIndex}
             </p>
           </div>
         </div>
         
+        {view.notes.length > 0 && (
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {view.notes.map((note) => <p key={note}>{note}</p>)}
+          </div>
+        )}
+
         {/* Cash Flow Chart */}
-        {finance.investment > 0 && (
+        {view.showChart && (
           <div className="space-y-2">
             <h4 className="text-sm font-semibold text-foreground">Fluxo de Caixa Acumulado</h4>
             <div className="h-64 w-full">
@@ -231,7 +230,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
           </div>
         )}
         
-        <Collapsible defaultOpen={false}>
+        {view.showTable && <Collapsible defaultOpen={false}>
           <div className="rounded-xl border border-border bg-card p-3">
             <CollapsibleTrigger asChild>
               <Button variant="ghost" className="flex w-full items-center justify-between px-2 text-left">
@@ -272,7 +271,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
               </div>
             </CollapsibleContent>
           </div>
-        </Collapsible>
+        </Collapsible>}
 
         {/* Summary */}
         <div className="rounded-xl bg-secondary p-4">
@@ -280,11 +279,11 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
           <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
             <div>
               <span className="text-muted-foreground">Economia do ano simulado: </span>
-              <span className="font-medium text-foreground">R$ {annualSavings.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}</span>
+              <span className="font-medium text-foreground">{view.annualSavings}</span>
             </div>
             <div>
               <span className="text-muted-foreground">Economia Total: </span>
-              <span className="font-medium text-foreground">R$ {finance.totalSavings.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}</span>
+              <span className="font-medium text-foreground">{view.totalSavings}</span>
             </div>
             <div>
               <span className="text-muted-foreground">Investimento: </span>
@@ -292,8 +291,8 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             </div>
             <div>
               <span className="text-muted-foreground">Viabilidade: </span>
-              <span className={`font-bold ${npv >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {npv >= 0 ? 'Viável' : 'Inviável'}
+              <span className={`font-bold ${toneClass}`}>
+                {view.viability}
               </span>
             </div>
           </div>
