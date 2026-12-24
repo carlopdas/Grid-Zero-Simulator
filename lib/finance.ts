@@ -181,6 +181,7 @@ export interface CashFlowResult {
   discountRate: number
   npv: number
   irr: number | null
+  /** Nulo quando não se paga no período ou quando não há investimento (item 13c; lib/finance-display.ts diz por quê). */
   paybackYear: number | null
   discountedPaybackYear: number | null
   /** Soma da coluna Economia da tabela. */
@@ -244,7 +245,10 @@ export function buildCashFlow(input: CashFlowInput): CashFlowResult {
   const discountedFlows = flows.map((value, year) => value / (1 + discountRate) ** year)
   return {
     rows, flows, investment: inv.totalInvestment, moduleSavings, batterySavings, discountRate,
-    npv, irr: calculateIRR(flows), paybackYear: findPaybackYear(flows), discountedPaybackYear: findPaybackYear(discountedFlows),
+    npv, irr: calculateIRR(flows),
+    // Sem investimento não há o que pagar de volta (item 13c): antes a tela mostrava 0,0 ano com economia e 1,0 ano sem ela.
+    paybackYear: inv.totalInvestment > 0 ? findPaybackYear(flows) : null,
+    discountedPaybackYear: inv.totalInvestment > 0 ? findPaybackYear(discountedFlows) : null,
     totalSavings: rows.reduce((sum, row) => sum + row.savings, 0), netCashFlow,
     roi: inv.totalInvestment > 0 ? ((netCashFlow - inv.totalInvestment) / inv.totalInvestment) * 100 : null,
     profitabilityIndex: inv.totalInvestment > 0 && Number.isFinite(npv) ? npv / inv.totalInvestment : null,
