@@ -16,7 +16,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
     { category: 'Autoconsumo direto', valor: results.solarDirectConsumption, color: 'oklch(0.55 0.18 145)' },
     { category: 'Carga solar da bateria', valor: results.solarBatteryCharge, color: 'oklch(0.6 0.15 200)' },
     ...(results.gridExport > 0 ? [{ category: 'Injeção na rede', valor: results.gridExport, color: 'oklch(0.6 0.2 300)' }] : []),
-    { category: 'Curtailment', valor: results.curtailedEnergy, color: 'oklch(0.55 0.2 25)' },
+    { category: 'Sobra cortada', valor: results.curtailedEnergy, color: 'oklch(0.55 0.2 25)' },
     ...(results.clippingLoss > 0 ? [{ category: 'Corte do inversor', valor: results.clippingLoss, color: 'oklch(0.5 0.15 25)' }] : []),
   ]
 
@@ -30,7 +30,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
           Comparativo de Cenários
         </CardTitle>
         <CardDescription className="text-muted-foreground">
-          Autoconsumo direto + carga solar da bateria + injeção + curtailment + corte do inversor = geração
+          Autoconsumo direto + carga solar da bateria + injeção + sobra cortada + corte do inversor = geração
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -98,7 +98,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
             <p className="gradient-value text-lg font-semibold">{(results.solarDirectConsumption + results.solarBatteryCharge).toFixed(1)} kWh</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Curtailment'}</p>
+            <p className="text-xs text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Sobra cortada'}</p>
             <p className="text-lg font-semibold text-red-400">{(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy).toFixed(1)} kWh</p>
           </div>
         </div>

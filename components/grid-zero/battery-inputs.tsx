@@ -489,7 +489,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
             {battery.arbitrageEnabled && (
               <div className="space-y-4 pt-2">
                 <div className="space-y-3">
-                  <Label className="font-semibold">Estrategia de Operacao da Bateria</Label>
+                  <Label className="font-semibold">Estratégia de Operação da Bateria</Label>
                   <RadioGroup
                     value={battery.arbitrageStrategy || 'auto_optimization'}
                     onValueChange={(v) => onChange({ ...battery, arbitrageStrategy: v as 'auto_optimization' | 'solar_only' | 'arbitrage_only' })}
@@ -499,11 +499,11 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                       <RadioGroupItem value="auto_optimization" id="auto_optimization" className="mt-1" />
                       <div>
                         <Label htmlFor="auto_optimization" className="text-sm font-medium cursor-pointer text-green-700 dark:text-green-400">
-                          Otimizacao Automatica (Recomendado)
+                          Otimização Automática (Recomendado)
                         </Label>
                         <p className="text-xs text-muted-foreground mt-1">
                           Bateria carrega fora ponta (comprando da rede) e descarrega na ponta. 
-                          Tambem armazena excesso solar. Maximiza economia financeira.
+                          Também armazena excesso solar. Maximiza economia financeira.
                         </p>
                       </div>
                     </div>
@@ -515,8 +515,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                           Apenas Autoconsumo Solar
                         </Label>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Bateria carrega APENAS com excesso de geracao solar. 
-                          Descarrega para autoconsumo a qualquer hora. Nao compra da rede.
+                          Bateria carrega APENAS com excesso de geração solar. 
+                          Descarrega para autoconsumo a qualquer hora. Não compra da rede.
                         </p>
                       </div>
                     </div>
@@ -529,7 +529,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                         </Label>
                         <p className="text-xs text-muted-foreground mt-1">
                           Bateria carrega da rede fora ponta e descarrega integralmente na ponta. 
-                          Ignora autoconsumo. Nao recomendado com FV.
+                          Ignora autoconsumo. Não recomendado com FV.
                         </p>
                       </div>
                     </div>
@@ -537,7 +537,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="arbitrageMinSoc">SOC Minimo Reservado para Emergencias (%)</Label>
+                  <Label htmlFor="arbitrageMinSoc">SOC Mínimo Reservado para Emergências (%)</Label>
                   <Input
                     id="arbitrageMinSoc"
                     type="number"
@@ -571,11 +571,11 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 
                 {/* Charge/Discharge Windows */}
                 <div className="space-y-4 rounded-lg border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-900/20 p-4">
-                  <p className="font-semibold text-blue-700 dark:text-blue-400">Janelas de Operacao</p>
+                  <p className="font-semibold text-blue-700 dark:text-blue-400">Janelas de Operação</p>
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="chargeWindowStart">Inicio Carregamento (Fora Ponta)</Label>
+                      <Label htmlFor="chargeWindowStart">Início Carregamento (Fora Ponta)</Label>
                       <Input
                         id="chargeWindowStart"
                         type="number"
@@ -615,7 +615,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                   </p>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="targetSocAtPeakStart">SOC Alvo no Inicio da Ponta (%)</Label>
+                    <Label htmlFor="targetSocAtPeakStart">SOC Alvo no Início da Ponta (%)</Label>
                     <Input
                       id="targetSocAtPeakStart"
                       type="number"
@@ -645,7 +645,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     placeholder="1500"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Custo unitario da bateria para calculo de retorno marginal
+                    Custo unitário da bateria para cálculo de retorno marginal
                   </p>
                 </div>
                 

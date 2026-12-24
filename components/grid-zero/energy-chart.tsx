@@ -302,7 +302,7 @@ export function EnergyChart({ data, contractedDemand = 0, inputs, date }: Energy
               { label: "Carga coberta pelo solar", value: fmtPercent(summary.loadFromSolarPct), hint: "Solar usado direto, sobre a carga do cliente" },
               { label: "Carga coberta pela bateria", value: fmtPercent(summary.loadFromBatteryPct), hint: "Descarga da bateria, sobre a carga do cliente" },
               { label: "Energia tirada da ponta", value: summary.peakDischargeKwh === null ? "—" : `${oneDecimal.format(summary.peakDischargeKwh)} kWh`, hint: "O que a bateria entregou nas horas de ponta" },
-              { label: summary.surplusLabel, value: fmtPercent(summary.surplusPct), hint: summary.surplusLabel === "Curtailment" ? "Sobra do sol cortada, sobre o solar original" : "Sobra do sol injetada na rede, sobre o solar original" },
+              { label: summary.surplusLabel, value: fmtPercent(summary.surplusPct), hint: summary.surplusLabel === "Sobra cortada" ? "Sobra do sol cortada, sobre o solar original" : "Sobra do sol injetada na rede, sobre o solar original" },
             ].map((item) => (
               <div key={item.label} className="rounded-lg bg-secondary/50 px-3 py-2" title={item.hint}>
                 <dt className="text-xs text-muted-foreground">{item.label}</dt>

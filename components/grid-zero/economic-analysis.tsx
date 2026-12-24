@@ -45,17 +45,17 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-900/30">
               <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             </div>
-            Analise Economica
+            Análise Econômica
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <AlertCircle className="mb-4 h-12 w-12 text-muted-foreground" />
             <p className="text-lg font-medium text-foreground">
-              Tarifas nao configuradas
+              Tarifas não configuradas
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Configure as tarifas na aba correspondente para visualizar a analise economica
+              Configure as tarifas na aba correspondente para visualizar a análise econômica
             </p>
           </div>
         </CardContent>
@@ -89,7 +89,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
       percent: economic.monthlySavings > 0 ? ((economic.batterySolarSavings || 0) / economic.monthlySavings * 100) : 0
     },
     { 
-      name: 'Peak Shaving', 
+      name: 'Redução de demanda', 
       value: economic.peakShavingSavings || 0, 
       fill: 'var(--chart-grid-charge)',
       percent: economic.monthlySavings > 0 ? ((economic.peakShavingSavings || 0) / economic.monthlySavings * 100) : 0
@@ -197,8 +197,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <Zap className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">Peak Shaving - Reducao de Demanda</p>
-                  <p className="text-xs text-muted-foreground">Demanda maxima reduzida de {(economic.originalPeakDemandKw || 0).toFixed(1)} kW para {(economic.reducedPeakDemandKw || 0).toFixed(1)} kW</p>
+                  <p className="font-semibold text-foreground">Redução de demanda</p>
+                  <p className="text-xs text-muted-foreground">Demanda máxima reduzida de {(economic.originalPeakDemandKw || 0).toFixed(1)} kW para {(economic.reducedPeakDemandKw || 0).toFixed(1)} kW</p>
                 </div>
               </div>
               <div className="text-right">
@@ -206,7 +206,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   -{(economic.demandReductionKw || 0).toFixed(1)} kW
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  x R$ {(tariff.demandRate || 0).toFixed(2)}/kW = R$ {(economic.peakShavingSavings || 0).toFixed(2)}/mes
+                  x R$ {(tariff.demandRate || 0).toFixed(2)}/kW = R$ {(economic.peakShavingSavings || 0).toFixed(2)}/mês
                 </p>
               </div>
             </div>
@@ -267,11 +267,11 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
               <div className="flex items-center justify-between p-3 rounded-lg bg-purple-50 dark:bg-purple-900/20">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                  <span className="text-sm font-medium text-foreground">Peak Shaving</span>
+                  <span className="text-sm font-medium text-foreground">Redução de demanda</span>
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-foreground">R$ {(economic.peakShavingSavings || 0).toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground">Reducao de demanda</p>
+                  <p className="text-xs text-muted-foreground">Demanda faturada e ultrapassagem</p>
                 </div>
               </div>
               
@@ -342,7 +342,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia comprada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageChargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mes</span>
+                    <span className="font-medium text-foreground">{((economic.dailyArbitrageChargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mês</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa fora ponta:</span>
@@ -350,25 +350,25 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   </div>
                   <div className="flex justify-between border-t border-red-200 dark:border-red-800 pt-1 mt-2">
                     <span className="font-semibold text-foreground">Custo total:</span>
-                    <span className="font-bold text-red-600 dark:text-red-400">R$ {(economic.arbitrageCost || 0).toFixed(2)}/mes</span>
+                    <span className="font-bold text-red-600 dark:text-red-400">R$ {(economic.arbitrageCost || 0).toFixed(2)}/mês</span>
                   </div>
                 </div>
               </div>
               
               <div className="space-y-3 p-4 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900/50">
-                <p className="text-sm font-semibold text-green-700 dark:text-green-400">Beneficio da Descarga (Ponta)</p>
+                <p className="text-sm font-semibold text-green-700 dark:text-green-400">Benefício da Descarga (Ponta)</p>
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia descarregada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageDischargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mes</span>
+                    <span className="font-medium text-foreground">{((economic.dailyArbitrageDischargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mês</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa ponta:</span>
                     <span className="font-medium text-foreground">R$ {peakFinalRate.toFixed(2)}/kWh</span>
                   </div>
                   <div className="flex justify-between border-t border-green-200 dark:border-green-800 pt-1 mt-2">
-                    <span className="font-semibold text-foreground">Beneficio total:</span>
-                    <span className="font-bold text-green-600 dark:text-green-400">R$ {(economic.arbitrageBenefit || 0).toFixed(2)}/mes</span>
+                    <span className="font-semibold text-foreground">Benefício total:</span>
+                    <span className="font-bold text-green-600 dark:text-green-400">R$ {(economic.arbitrageBenefit || 0).toFixed(2)}/mês</span>
                   </div>
                 </div>
               </div>
@@ -377,12 +377,12 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
             <div className="p-4 rounded-lg bg-gradient-to-r from-amber-100 to-green-100 dark:from-amber-900/30 dark:to-green-900/30">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-semibold text-foreground">Lucro Liquido da Arbitragem</p>
-                  <p className="text-xs text-muted-foreground">Beneficio - Custo = Lucro</p>
+                  <p className="text-sm font-semibold text-foreground">Lucro Líquido da Arbitragem</p>
+                  <p className="text-xs text-muted-foreground">Benefício - Custo = Lucro</p>
                 </div>
                 <div className="text-right">
                   <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}/mes
+                    R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}/mês
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {((economic.arbitrageBenefit || 0) / (economic.arbitrageCost || 1) * 100 - 100).toFixed(0)}% de retorno sobre custo
@@ -402,7 +402,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
               <Button variant="ghost" className="w-full justify-between p-0 h-auto hover:bg-transparent">
                 <CardTitle className="flex items-center gap-2 text-lg font-semibold text-foreground">
                   <Calculator className="h-5 w-5 text-muted-foreground" />
-                  Ver Detalhamento do Calculo
+                  Ver Detalhamento do Cálculo
                 </CardTitle>
                 {showDetails ? (
                   <ChevronUp className="h-5 w-5 text-muted-foreground" />
@@ -419,13 +419,13 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <span className="font-bold text-amber-600 dark:text-amber-400">Economia Mensal</span> = 
                   <span className="text-green-600 dark:text-green-400"> Eco_Solar_Direto</span> +
                   <span className="text-blue-600 dark:text-blue-400"> Eco_Bateria_Solar</span> +
-                  <span className="text-purple-600 dark:text-purple-400"> Eco_Peak_Shaving</span> +
+                  <span className="text-purple-600 dark:text-purple-400"> Eco_Redução_Demanda</span> +
                   <span className="text-amber-600 dark:text-amber-400"> Eco_Arbitragem</span>
                 </p>
               </div>
               
               <div className="space-y-2 text-sm rounded-lg bg-secondary/50 p-4">
-                <p className="font-semibold text-foreground mb-3">Calculo com valores atuais:</p>
+                <p className="font-semibold text-foreground mb-3">Cálculo com valores atuais:</p>
                 
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-green-600 dark:text-green-400">Eco_Solar_Direto</span>
@@ -444,7 +444,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </div>
                 
                 <div className="flex justify-between py-1 border-b border-border/50">
-                  <span className="text-purple-600 dark:text-purple-400">Eco_Peak_Shaving</span>
+                  <span className="text-purple-600 dark:text-purple-400">Eco_Redução_Demanda</span>
                   <span className="text-foreground">
                     <strong>R$ {(economic.peakShavingSavings || 0).toFixed(2)}</strong>
                   </span>
@@ -481,7 +481,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="flex justify-between py-2 mt-2 rounded bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 px-2">
                   <span className="font-bold text-foreground">TOTAL</span>
                   <span className="font-bold text-green-600 dark:text-green-400">
-                    R$ {economic.monthlySavings.toFixed(2)}/mes
+                    R$ {economic.monthlySavings.toFixed(2)}/mês
                   </span>
                 </div>
               </div>

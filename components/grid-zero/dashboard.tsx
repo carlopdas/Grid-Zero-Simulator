@@ -58,7 +58,8 @@ import {
   RefreshCw,
   BatteryCharging,
   AlertTriangle,
-  ChevronDown
+  ChevronDown,
+  TrendingUp
 } from "lucide-react"
 
 const defaultInvestment: InvestmentConfig = DEFAULT_INVESTMENT
@@ -264,7 +265,7 @@ export function GridZeroDashboard() {
             </motion.div>
             <div>
               <h1 className="text-lg font-semibold text-foreground">Grid-Zero Sizing Platform</h1>
-              <p className="text-sm text-muted-foreground font-normal">Dimensionamento Tecnico e Economico</p>
+              <p className="text-sm text-muted-foreground font-normal">Dimensionamento Técnico e Econômico</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -307,35 +308,35 @@ export function GridZeroDashboard() {
               <TabsList className="inline-flex w-max gap-1 p-1.5 bg-secondary rounded-xl">
               <TabsTrigger value="consumption" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Zap className="h-4 w-4" />
-                <span className="hidden sm:inline">Consumo</span>{warningCount('consumption')}
+                <span className="sr-only sm:not-sr-only">Consumo</span>{warningCount('consumption')}
               </TabsTrigger>
               <TabsTrigger value="battery" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Battery className="h-4 w-4" />
-                <span className="hidden sm:inline">Bateria</span>{warningCount('battery')}
+                <span className="sr-only sm:not-sr-only">Bateria</span>{warningCount('battery')}
               </TabsTrigger>
               <TabsTrigger value="pv" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <Sun className="h-4 w-4" />
-                <span className="hidden sm:inline">Fotovoltaico</span>{warningCount('pv')}
+                <span className="sr-only sm:not-sr-only">Fotovoltaico</span>{warningCount('pv')}
               </TabsTrigger>
               <TabsTrigger value="tariff" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <DollarSign className="h-4 w-4" />
-                <span className="hidden sm:inline">Tarifas</span>{warningCount('tariff')}
+                <span className="sr-only sm:not-sr-only">Tarifas</span>{warningCount('tariff')}
               </TabsTrigger>
               <TabsTrigger value="simulation" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <PlayCircle className="h-4 w-4" />
-                <span className="hidden sm:inline">Simulacao</span>{warningCount('simulation')}
+                <span className="sr-only sm:not-sr-only">Simulação</span>{warningCount('simulation')}
               </TabsTrigger>
               <TabsTrigger value="results" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <BarChart3 className="h-4 w-4" />
-                <span className="hidden sm:inline">Resultados</span>{warningCount('results')}
+                <span className="sr-only sm:not-sr-only">Resultados</span>{warningCount('results')}
               </TabsTrigger>
               <TabsTrigger value="economic" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
-                <DollarSign className="h-4 w-4" />
-                <span className="hidden sm:inline">Economico</span>{warningCount('economic')}
+                <TrendingUp className="h-4 w-4" />
+                <span className="sr-only sm:not-sr-only">Econômico</span>{warningCount('economic')}
               </TabsTrigger>
               <TabsTrigger value="report" className="glass-tab gap-2 rounded-xl px-4 data-[state=active]:text-foreground">
                 <FileText className="h-4 w-4" />
-                <span className="hidden sm:inline">Relatorio</span>{warningCount('report')}
+                <span className="sr-only sm:not-sr-only">Relatório</span>{warningCount('report')}
               </TabsTrigger>
             </TabsList>
               <ScrollBar orientation="horizontal" />
@@ -568,7 +569,7 @@ export function GridZeroDashboard() {
         className="border-t border-border bg-card py-4"
       >
         <div className="container mx-auto px-4 text-center text-xs text-muted-foreground">
-          Grid-Zero Sizing Platform - Dimensionamento tecnico e economico de sistemas de armazenamento
+          Grid-Zero Sizing Platform · Dimensionamento técnico e econômico de sistemas de armazenamento
         </div>
       </motion.footer>
     </div>

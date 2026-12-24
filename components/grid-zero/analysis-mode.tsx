@@ -45,7 +45,7 @@ export function AnalysisModeSelector({ mode, onChange }: AnalysisModeProps) {
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30">
             <Settings2 className="h-4 w-4 text-green-600 dark:text-green-400" />
           </div>
-          Modo de Analise
+          Modo de Análise
         </CardTitle>
         <CardDescription className="text-sm text-muted-foreground">
           Selecione o tipo de sistema a ser simulado

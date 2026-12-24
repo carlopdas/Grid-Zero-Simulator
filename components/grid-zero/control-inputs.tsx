@@ -27,9 +27,9 @@ export function ControlInputs({ windowClipping, onChange }: ControlInputsProps) 
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
                 <p>
-                  Window clipping representa limitação operacional ou restrição de 
-                  despacho aplicada ao inversor. 100% = sem limitação, valores menores 
-                  indicam clipping parcial.
+                  O limite do inversor representa uma limitação operacional
+                  ou restrição de despacho aplicada ao inversor. 100% = sem limitação; valores
+                  menores cortam parte da geração.
                 </p>
               </TooltipContent>
             </Tooltip>
@@ -42,7 +42,7 @@ export function ControlInputs({ windowClipping, onChange }: ControlInputsProps) 
       <CardContent className="space-y-6">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <Label>Window Clipping</Label>
+            <Label>Limite do inversor</Label>
             <span className="rounded-xl bg-gradient-to-r from-[#3b82f6]/20 to-[#8b5cf6]/20 px-3 py-1 text-sm font-semibold">
               <span className="gradient-value">{windowClipping}%</span>
             </span>
@@ -56,7 +56,7 @@ export function ControlInputs({ windowClipping, onChange }: ControlInputsProps) 
             className="w-full"
           />
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>0% (Máximo Clipping)</span>
+            <span>0% (Corte Máximo)</span>
             <span>100% (Sem Limitação)</span>
           </div>
         </div>
