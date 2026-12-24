@@ -1,5 +1,23 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13e do plano: números com vírgula decimal nas telas (24/12/2026)
+
+Quinta parte do item 13 (resto do achado B2, visto de passagem no item 13c). Só a forma de mostrar os números; o
+motor e as contas não mudam.
+
+- 104 números nas telas usavam `toFixed`, que mostra ponto decimal e não separa o milhar ("6.0 anos" no payback,
+  "12.6%" na TIR, "R$ 1067.76" na Análise Econômica, "1432.4 kWh" nos cartões de indicadores). Agora usam a nova
+  função `fmtFixed` de `lib/format.ts`, com vírgula decimal e ponto de milhar e as mesmas casas de antes ("6,0 anos",
+  "12,6%", "R$ 1.067,76", "1.432,4 kWh"). Valor que não é número aparece como "—" (antes, "NaN").
+- Onde mudou: Análise Econômica (49), cartões de indicadores (15), comparativo (9), aba Bateria (7), aba Tarifas (6),
+  perfil mensal (5), Análise de Investimento (5 em `lib/finance-display.ts` e 1 no eixo do gráfico), aba Geração (4),
+  gráfico da bateria (2) e aba Consumo (1).
+- Ficou com ponto: o valor do campo numérico do PR na aba Geração, que o navegador lê com ponto.
+- Arredondamento: igual ao de antes, menos num número que termina em 5 logo depois da última casa, que agora arredonda
+  como se escreve (2,675 com duas casas dá 2,68; o `toFixed` dava 2,67), igual ao `fmtNum` que as outras telas já usam.
+  Um negativo pequeno que arredonda para zero continua com sinal (-0,04 com uma casa dá "-0,0", como no `toFixed`).
+- Números: nenhum dos 266 valores da regressão mudou.
+
 ## Item 13d do plano: dados no navegador, aviso do Analytics e auditoria das dependências (24/12/2026)
 
 Quarta parte do item 13 (achado B3). O motor e as contas não mudam.
