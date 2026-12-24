@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BatteryCatalogEntry, BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
 import { effectiveMinSoc, type BatteryLife } from "@/lib/finance"
-import { fmtNum } from "@/lib/format"
+import { fmtNum, fmtFixed } from "@/lib/format"
 import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp, RotateCcw, ChevronsUpDown, CheckIcon, Link2 } from "lucide-react"
 import { BATTERY_CATALOG, readCustomBatteries, saveCustomBattery } from "@/lib/battery-catalog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -398,7 +398,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 <Label htmlFor="initialSoc">SOC Inicial manual (%)</Label>
                 <Input id="initialSoc" type="number" min={minimumEffectiveSoc} max={battery.maxSoc} step={1} value={battery.initialSoc ?? ''} aria-invalid={initialSocBelowMinimum || battery.initialSoc > battery.maxSoc} className={initialSocBelowMinimum ? 'border-amber-500' : ''} onChange={(e) => onChange({ ...battery, initialSoc: readNumber(e.target.value, { max: 100 }) })} />
                 {initialSocBelowMinimum && <p className="text-xs text-amber-700 dark:text-amber-300">SOC inicial {battery.initialSoc}% abaixo do mínimo efetivo {minimumEffectiveSoc}%: usando {minimumEffectiveSoc}%.</p>}
-              </> : <div className="rounded-lg bg-secondary p-3"><p className="text-sm font-medium">SOC inicial calculado: {Number.isFinite(initialSocCalculated) ? `${initialSocCalculated?.toFixed(1)}%` : 'calculando…'}</p><p className="text-xs text-muted-foreground">{socIterations} iterações até ciclo estável</p></div>}
+              </> : <div className="rounded-lg bg-secondary p-3"><p className="text-sm font-medium">SOC inicial calculado: {Number.isFinite(initialSocCalculated) ? `${fmtFixed(initialSocCalculated, 1)}%` : 'calculando…'}</p><p className="text-xs text-muted-foreground">{socIterations} iterações até ciclo estável</p></div>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="minSoc">SOC Mínimo (%)</Label>
@@ -432,17 +432,17 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
           <div className="rounded-2xl bg-secondary p-4 backdrop-blur-sm">
             <p className="mb-2 text-sm font-medium text-foreground">Capacidade Total do Sistema</p>
             <p className="gradient-value text-2xl font-bold">
-              {((battery.capacity || 0) * (battery.quantity || 1)).toFixed(1)} kWh
+              {fmtFixed(((battery.capacity || 0) * (battery.quantity || 1)), 1)} kWh
             </p>
             <p className="text-xs text-muted-foreground">
-              {battery.quantity || 1} x {battery.capacity || 0} kWh = {((battery.capacity || 0) * (battery.quantity || 1)).toFixed(1)} kWh total
+              {battery.quantity || 1} x {battery.capacity || 0} kWh = {fmtFixed(((battery.capacity || 0) * (battery.quantity || 1)), 1)} kWh total
             </p>
           </div>
 
           <div className="grid gap-3 rounded-xl border border-border bg-secondary/30 p-4 sm:grid-cols-3">
-            <div><p className="text-xs text-muted-foreground">Energia útil</p><p className="font-semibold">{Number.isFinite(usefulEnergy) ? `${usefulEnergy.toFixed(1)} kWh` : '—'}</p></div>
-            <div><p className="text-xs text-muted-foreground">Energia entregue</p><p className="font-semibold">{Number.isFinite(deliveredEnergy) ? `${deliveredEnergy.toFixed(1)} kWh` : '—'}</p></div>
-            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">Total: {((battery.specs?.usableEnergy ?? battery.capacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)) * Math.max(1, battery.quantity ?? 1)).toFixed(1)} kWh · {(battery.chargePower * Math.max(1, battery.quantity ?? 1)).toFixed(1)} kW</p></div>
+            <div><p className="text-xs text-muted-foreground">Energia útil</p><p className="font-semibold">{Number.isFinite(usefulEnergy) ? `${fmtFixed(usefulEnergy, 1)} kWh` : '—'}</p></div>
+            <div><p className="text-xs text-muted-foreground">Energia entregue</p><p className="font-semibold">{Number.isFinite(deliveredEnergy) ? `${fmtFixed(deliveredEnergy, 1)} kWh` : '—'}</p></div>
+            <div><p className="text-xs text-muted-foreground">Total instalado</p><p className="font-semibold">Total: {fmtFixed(((battery.specs?.usableEnergy ?? battery.capacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)) * Math.max(1, battery.quantity ?? 1)), 1)} kWh · {fmtFixed((battery.chargePower * Math.max(1, battery.quantity ?? 1)), 1)} kW</p></div>
           </div>
 
           <section className="space-y-4 rounded-xl border border-border p-4" aria-labelledby="battery-life-title">

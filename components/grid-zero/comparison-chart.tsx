@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SimulationResults } from "@/lib/grid-zero-types"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip, Cell, LabelList } from "recharts"
 import { GitCompare } from "lucide-react"
+import { fmtFixed } from "@/lib/format"
 
 interface ComparisonChartProps {
   results: SimulationResults
@@ -67,7 +68,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
                   color: 'oklch(0.95 0.005 240)'
                 }}
                 labelStyle={{ color: 'oklch(0.95 0.005 240)', fontWeight: 600 }}
-                formatter={(value: number) => [`${value.toFixed(2)} kWh`, 'Energia']}
+                formatter={(value: number) => [`${fmtFixed(value, 2)} kWh`, 'Energia']}
               />
               <Bar 
                 dataKey="valor" 
@@ -80,7 +81,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
                 <LabelList 
                   dataKey="valor" 
                   position="right" 
-                  formatter={(value: number) => `${value.toFixed(1)} kWh`}
+                  formatter={(value: number) => `${fmtFixed(value, 1)} kWh`}
                   style={{ fontSize: 11, fill: 'oklch(0.6 0.005 240)' }}
                 />
               </Bar>
@@ -91,19 +92,19 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
         <div className="mt-4 grid grid-cols-2 gap-4 rounded-2xl bg-secondary p-4 backdrop-blur-sm md:grid-cols-3">
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Geração</p>
-            <p className="gradient-value text-lg font-semibold">{results.totalGenerated.toFixed(1)} kWh</p>
+            <p className="gradient-value text-lg font-semibold">{fmtFixed(results.totalGenerated, 1)} kWh</p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Autoconsumo direto + carga solar</p>
-            <p className="gradient-value text-lg font-semibold">{(results.solarDirectConsumption + results.solarBatteryCharge).toFixed(1)} kWh</p>
+            <p className="gradient-value text-lg font-semibold">{fmtFixed((results.solarDirectConsumption + results.solarBatteryCharge), 1)} kWh</p>
           </div>
           <div className="text-center">
             <p className="text-xs text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Sobra cortada'}</p>
-            <p className="text-lg font-semibold text-red-400">{(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy).toFixed(1)} kWh</p>
+            <p className="text-lg font-semibold text-red-400">{fmtFixed((results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy), 1)} kWh</p>
           </div>
         </div>
         <p className="mt-3 text-center text-xs text-muted-foreground">
-          Perdas da bateria: {results.batteryLosses.toFixed(2)} kWh · Variação armazenada: {results.storageVariationKwh >= 0 ? "+" : ""}{results.storageVariationKwh.toFixed(2)} kWh · Sobra depois da bateria: {results.potentialExport.toFixed(1)} kWh{results.clippingLoss > 0 ? ` · Corte do inversor: ${results.clippingLoss.toFixed(1)} kWh` : ''}
+          Perdas da bateria: {fmtFixed(results.batteryLosses, 2)} kWh · Variação armazenada: {results.storageVariationKwh >= 0 ? "+" : ""}{fmtFixed(results.storageVariationKwh, 2)} kWh · Sobra depois da bateria: {fmtFixed(results.potentialExport, 1)} kWh{results.clippingLoss > 0 ? ` · Corte do inversor: ${fmtFixed(results.clippingLoss, 1)} kWh` : ''}
         </p>
       </CardContent>
     </Card>

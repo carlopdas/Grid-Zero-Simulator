@@ -17,6 +17,7 @@ import { SimulationResults, WeeklyConsumption } from "@/lib/grid-zero-types"
 import { consumptionTotals, fallbackWeekly, impliedFactorText, switchMonthlyMode } from "@/lib/consumption"
 import { isOldExcel, isXlsx, readXlsxRecords } from "@/lib/spreadsheet"
 import { Upload, Zap, Copy, Plus, Trash2, Pencil, Info } from "lucide-react"
+import { fmtFixed } from "@/lib/format"
 
 interface ConsumptionInputsProps {
   consumption: ConsumptionProfile
@@ -140,7 +141,7 @@ export function ConsumptionInputs({ consumption, onChange, results, referenceYea
               const profile = id ? weekly.profiles.find((entry) => entry.id === id) : undefined
               const dailyTotal = profile?.hourly.reduce((sum, value) => sum + value, 0) ?? 0
               return <div key={day} className={`rounded-xl border p-3 ${activeWeekday === day ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
-                <Button type="button" variant="ghost" aria-pressed={activeWeekday === day} onClick={() => setActiveWeekday(day)} title="kWh do perfil neste dia, antes do fator ou dos kWh do mês" className="h-8 px-2 font-semibold">{label} · {dailyTotal.toFixed(1)} kWh</Button>
+                <Button type="button" variant="ghost" aria-pressed={activeWeekday === day} onClick={() => setActiveWeekday(day)} title="kWh do perfil neste dia, antes do fator ou dos kWh do mês" className="h-8 px-2 font-semibold">{label} · {fmtFixed(dailyTotal, 1)} kWh</Button>
                 <Label htmlFor={`profile-day-${day}`} className="sr-only">Perfil de carga de {label}</Label>
                 <Select value={id ?? 'off'} onValueChange={(value) => { setActiveWeekday(day); updateWeekly({ ...weekly, dayAssignment: { ...weekly.dayAssignment, [day]: value === 'off' ? null : value } }) }}>
                   <SelectTrigger id={`profile-day-${day}`} className="h-9"><SelectValue /></SelectTrigger><SelectContent><SelectGroup>{weekly.profiles.map((profileItem) => <SelectItem key={profileItem.id} value={profileItem.id}>{profileItem.name}</SelectItem>)}<SelectItem value="off">Não opera</SelectItem></SelectGroup></SelectContent>

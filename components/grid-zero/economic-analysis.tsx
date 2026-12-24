@@ -3,7 +3,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { AnalysisMode, SimulationResults, TariffConfig, MONTH_NAMES } from "@/lib/grid-zero-types"
-import { fmtBRL, fmtNum } from "@/lib/format"
+import { fmtBRL, fmtNum, fmtFixed } from "@/lib/format"
 import { getFinalTariffRate } from "@/lib/simulation-engine"
 import { 
   BarChart,
@@ -172,7 +172,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <div>
                     <span className="text-muted-foreground">% da fatura:</span>
                     <p className={`font-semibold ${(economic.savingsCapPercent || 0) > 90 ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'}`}>
-                      {(economic.savingsCapPercent || (economic.monthlySavings / economic.currentMonthlyBill * 100)).toFixed(1)}%
+                      {fmtFixed((economic.savingsCapPercent || (economic.monthlySavings / economic.currentMonthlyBill * 100)), 1)}%
                     </p>
                   </div>
                 </div>
@@ -198,15 +198,15 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </div>
                 <div>
                   <p className="font-semibold text-foreground">Redução de demanda</p>
-                  <p className="text-xs text-muted-foreground">Demanda máxima reduzida de {(economic.originalPeakDemandKw || 0).toFixed(1)} kW para {(economic.reducedPeakDemandKw || 0).toFixed(1)} kW</p>
+                  <p className="text-xs text-muted-foreground">Demanda máxima reduzida de {fmtFixed((economic.originalPeakDemandKw || 0), 1)} kW para {fmtFixed((economic.reducedPeakDemandKw || 0), 1)} kW</p>
                 </div>
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-                  -{(economic.demandReductionKw || 0).toFixed(1)} kW
+                  -{fmtFixed((economic.demandReductionKw || 0), 1)} kW
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  x R$ {(tariff.demandRate || 0).toFixed(2)}/kW = R$ {(economic.peakShavingSavings || 0).toFixed(2)}/mês
+                  x R$ {fmtFixed((tariff.demandRate || 0), 2)}/kW = R$ {fmtFixed((economic.peakShavingSavings || 0), 2)}/mês
                 </p>
               </div>
             </div>
@@ -248,8 +248,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <span className="text-sm font-medium text-foreground">Solar Direto</span>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-foreground">R$ {(economic.solarDirectSavings || 0).toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground">{(economic.dailySolarDirectKwh || 0).toFixed(0)} kWh/dia</p>
+                  <p className="font-bold text-foreground">R$ {fmtFixed((economic.solarDirectSavings || 0), 2)}</p>
+                  <p className="text-xs text-muted-foreground">{fmtFixed((economic.dailySolarDirectKwh || 0), 0)} kWh/dia</p>
                 </div>
               </div>
               
@@ -259,8 +259,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <span className="text-sm font-medium text-foreground">Bateria (Solar)</span>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-foreground">R$ {(economic.batterySolarSavings || 0).toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground">{(economic.dailyBatterySolarKwh || 0).toFixed(0)} kWh/dia</p>
+                  <p className="font-bold text-foreground">R$ {fmtFixed((economic.batterySolarSavings || 0), 2)}</p>
+                  <p className="text-xs text-muted-foreground">{fmtFixed((economic.dailyBatterySolarKwh || 0), 0)} kWh/dia</p>
                 </div>
               </div>
               
@@ -270,7 +270,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <span className="text-sm font-medium text-foreground">Redução de demanda</span>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-foreground">R$ {(economic.peakShavingSavings || 0).toFixed(2)}</p>
+                  <p className="font-bold text-foreground">R$ {fmtFixed((economic.peakShavingSavings || 0), 2)}</p>
                   <p className="text-xs text-muted-foreground">Demanda faturada e ultrapassagem</p>
                 </div>
               </div>
@@ -281,8 +281,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <span className="text-sm font-medium text-foreground">Arbitragem</span>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-foreground">R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}</p>
-                  <p className="text-xs text-muted-foreground">{(economic.dailyArbitrageDischargeKwh || 0).toFixed(0)} kWh/dia</p>
+                  <p className="font-bold text-foreground">R$ {fmtFixed((economic.arbitrageNetSavings || 0), 2)}</p>
+                  <p className="text-xs text-muted-foreground">{fmtFixed((economic.dailyArbitrageDischargeKwh || 0), 0)} kWh/dia</p>
                 </div>
               </div>
 
@@ -293,8 +293,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                     <span className="text-sm font-medium text-foreground">Gerador</span>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-foreground">R$ {((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)).toFixed(2)}</p>
-                    <p className="text-xs text-muted-foreground">Energia evitada R$ {(economic.generatorEnergySavings || 0).toFixed(2)} − diesel R$ {(economic.generatorFuelCostMonthly || 0).toFixed(2)}</p>
+                    <p className="font-bold text-foreground">R$ {fmtFixed(((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)), 2)}</p>
+                    <p className="text-xs text-muted-foreground">Energia evitada R$ {fmtFixed((economic.generatorEnergySavings || 0), 2)} − diesel R$ {fmtFixed((economic.generatorFuelCostMonthly || 0), 2)}</p>
                   </div>
                 </div>
               )}
@@ -306,15 +306,15 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                     <span className="text-sm font-medium text-foreground">Créditos da injeção</span>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-foreground">R$ {compensationNet.toFixed(2)}</p>
-                    <p className="text-xs text-muted-foreground">Consumo abatido R$ {(economic.compensationSavings || 0).toFixed(2)} − Fio B R$ {(economic.fioBCostMonthly || 0).toFixed(2)}</p>
+                    <p className="font-bold text-foreground">R$ {fmtFixed(compensationNet, 2)}</p>
+                    <p className="text-xs text-muted-foreground">Consumo abatido R$ {fmtFixed((economic.compensationSavings || 0), 2)} − Fio B R$ {fmtFixed((economic.fioBCostMonthly || 0), 2)}</p>
                   </div>
                 </div>
               )}
               
               <div className="flex items-center justify-between p-3 rounded-lg bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 border-2 border-green-200 dark:border-green-800">
                 <span className="text-sm font-bold text-foreground">TOTAL MENSAL</span>
-                <p className="text-xl font-bold text-green-600 dark:text-green-400">R$ {economic.monthlySavings.toFixed(2)}</p>
+                <p className="text-xl font-bold text-green-600 dark:text-green-400">R$ {fmtFixed(economic.monthlySavings, 2)}</p>
               </div>
             </div>
           </div>
@@ -342,15 +342,15 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia comprada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageChargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mês</span>
+                    <span className="font-medium text-foreground">{fmtFixed(((economic.dailyArbitrageChargeKwh || 0) * (365 / 12)), 0)} kWh/mês</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa fora ponta:</span>
-                    <span className="font-medium text-foreground">R$ {offPeakFinalRate.toFixed(2)}/kWh</span>
+                    <span className="font-medium text-foreground">R$ {fmtFixed(offPeakFinalRate, 2)}/kWh</span>
                   </div>
                   <div className="flex justify-between border-t border-red-200 dark:border-red-800 pt-1 mt-2">
                     <span className="font-semibold text-foreground">Custo total:</span>
-                    <span className="font-bold text-red-600 dark:text-red-400">R$ {(economic.arbitrageCost || 0).toFixed(2)}/mês</span>
+                    <span className="font-bold text-red-600 dark:text-red-400">R$ {fmtFixed((economic.arbitrageCost || 0), 2)}/mês</span>
                   </div>
                 </div>
               </div>
@@ -360,15 +360,15 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Energia descarregada:</span>
-                    <span className="font-medium text-foreground">{((economic.dailyArbitrageDischargeKwh || 0) * (365 / 12)).toFixed(0)} kWh/mês</span>
+                    <span className="font-medium text-foreground">{fmtFixed(((economic.dailyArbitrageDischargeKwh || 0) * (365 / 12)), 0)} kWh/mês</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tarifa ponta:</span>
-                    <span className="font-medium text-foreground">R$ {peakFinalRate.toFixed(2)}/kWh</span>
+                    <span className="font-medium text-foreground">R$ {fmtFixed(peakFinalRate, 2)}/kWh</span>
                   </div>
                   <div className="flex justify-between border-t border-green-200 dark:border-green-800 pt-1 mt-2">
                     <span className="font-semibold text-foreground">Benefício total:</span>
-                    <span className="font-bold text-green-600 dark:text-green-400">R$ {(economic.arbitrageBenefit || 0).toFixed(2)}/mês</span>
+                    <span className="font-bold text-green-600 dark:text-green-400">R$ {fmtFixed((economic.arbitrageBenefit || 0), 2)}/mês</span>
                   </div>
                 </div>
               </div>
@@ -382,10 +382,10 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </div>
                 <div className="text-right">
                   <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}/mês
+                    R$ {fmtFixed((economic.arbitrageNetSavings || 0), 2)}/mês
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {((economic.arbitrageBenefit || 0) / (economic.arbitrageCost || 1) * 100 - 100).toFixed(0)}% de retorno sobre custo
+                    {fmtFixed(((economic.arbitrageBenefit || 0) / (economic.arbitrageCost || 1) * 100 - 100), 0)}% de retorno sobre custo
                   </p>
                 </div>
               </div>
@@ -430,31 +430,31 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-green-600 dark:text-green-400">Eco_Solar_Direto</span>
                   <span className="text-foreground">
-                    ({economic.solarDirectPeakKwh.toFixed(1)} kWh ponta × R${peakFinalRate.toFixed(2)} + {economic.solarDirectOffPeakKwh.toFixed(1)} kWh fora ponta × R${offPeakFinalRate.toFixed(2)}) × 365/12 = 
-                    <strong> R$ {(economic.solarDirectSavings || 0).toFixed(2)}</strong>
+                    ({fmtFixed(economic.solarDirectPeakKwh, 1)} kWh ponta × R${fmtFixed(peakFinalRate, 2)} + {fmtFixed(economic.solarDirectOffPeakKwh, 1)} kWh fora ponta × R${fmtFixed(offPeakFinalRate, 2)}) × 365/12 = 
+                    <strong> R$ {fmtFixed((economic.solarDirectSavings || 0), 2)}</strong>
                   </span>
                 </div>
                 
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-blue-600 dark:text-blue-400">Eco_Bateria_Solar</span>
                   <span className="text-foreground">
-                    ({economic.batterySolarPeakKwh.toFixed(1)} kWh ponta × R${peakFinalRate.toFixed(2)} + {economic.batterySolarOffPeakKwh.toFixed(1)} kWh fora ponta × R${offPeakFinalRate.toFixed(2)}) × 365/12 = 
-                    <strong> R$ {(economic.batterySolarSavings || 0).toFixed(2)}</strong>
+                    ({fmtFixed(economic.batterySolarPeakKwh, 1)} kWh ponta × R${fmtFixed(peakFinalRate, 2)} + {fmtFixed(economic.batterySolarOffPeakKwh, 1)} kWh fora ponta × R${fmtFixed(offPeakFinalRate, 2)}) × 365/12 = 
+                    <strong> R$ {fmtFixed((economic.batterySolarSavings || 0), 2)}</strong>
                   </span>
                 </div>
                 
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-purple-600 dark:text-purple-400">Eco_Redução_Demanda</span>
                   <span className="text-foreground">
-                    <strong>R$ {(economic.peakShavingSavings || 0).toFixed(2)}</strong>
+                    <strong>R$ {fmtFixed((economic.peakShavingSavings || 0), 2)}</strong>
                   </span>
                 </div>
                 
                 <div className="flex justify-between py-1 border-b border-border/50">
                   <span className="text-amber-600 dark:text-amber-400">Eco_Arbitragem</span>
                   <span className="text-foreground">
-                    R$ {(economic.arbitrageBenefit || 0).toFixed(2)} - R$ {(economic.arbitrageCost || 0).toFixed(2)} = 
-                    <strong> R$ {(economic.arbitrageNetSavings || 0).toFixed(2)}</strong>
+                    R$ {fmtFixed((economic.arbitrageBenefit || 0), 2)} - R$ {fmtFixed((economic.arbitrageCost || 0), 2)} = 
+                    <strong> R$ {fmtFixed((economic.arbitrageNetSavings || 0), 2)}</strong>
                   </span>
                 </div>
 
@@ -462,8 +462,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <div className="flex justify-between py-1 border-b border-border/50">
                     <span className="text-red-600 dark:text-red-400">Eco_Gerador</span>
                     <span className="text-foreground">
-                      R$ {(economic.generatorEnergySavings || 0).toFixed(2)} - R$ {(economic.generatorFuelCostMonthly || 0).toFixed(2)} (diesel) = 
-                      <strong> R$ {((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)).toFixed(2)}</strong>
+                      R$ {fmtFixed((economic.generatorEnergySavings || 0), 2)} - R$ {fmtFixed((economic.generatorFuelCostMonthly || 0), 2)} (diesel) = 
+                      <strong> R$ {fmtFixed(((economic.generatorEnergySavings || 0) - (economic.generatorFuelCostMonthly || 0)), 2)}</strong>
                     </span>
                   </div>
                 )}
@@ -472,8 +472,8 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                   <div className="flex justify-between py-1 border-b border-border/50">
                     <span className="text-sky-600 dark:text-sky-400">Eco_Créditos</span>
                     <span className="text-foreground">
-                      R$ {(economic.compensationSavings || 0).toFixed(2)} - R$ {(economic.fioBCostMonthly || 0).toFixed(2)} (Fio B) = 
-                      <strong> R$ {compensationNet.toFixed(2)}</strong>
+                      R$ {fmtFixed((economic.compensationSavings || 0), 2)} - R$ {fmtFixed((economic.fioBCostMonthly || 0), 2)} (Fio B) = 
+                      <strong> R$ {fmtFixed(compensationNet, 2)}</strong>
                     </span>
                   </div>
                 )}
@@ -481,7 +481,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 <div className="flex justify-between py-2 mt-2 rounded bg-gradient-to-r from-green-100 to-blue-100 dark:from-green-900/30 dark:to-blue-900/30 px-2">
                   <span className="font-bold text-foreground">TOTAL</span>
                   <span className="font-bold text-green-600 dark:text-green-400">
-                    R$ {economic.monthlySavings.toFixed(2)}/mês
+                    R$ {fmtFixed(economic.monthlySavings, 2)}/mês
                   </span>
                 </div>
               </div>

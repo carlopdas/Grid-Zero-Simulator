@@ -16,6 +16,7 @@ import {
   Brush
 } from "recharts"
 import { Battery } from "lucide-react"
+import { fmtFixed } from "@/lib/format"
 
 interface BatteryChartProps {
   data: HourlySimulationResult[]
@@ -93,8 +94,8 @@ export function BatteryChart({ data, minSoc }: BatteryChartProps) {
                 }}
                 labelStyle={{ fontWeight: 600 }}
                 formatter={(value: number, name: string) => {
-                  if (name === 'SOC') return [`${value.toFixed(1)}%`, name]
-                  return [`${value.toFixed(2)} kW`, name]
+                  if (name === 'SOC') return [`${fmtFixed(value, 1)}%`, name]
+                  return [`${fmtFixed(value, 2)} kW`, name]
                 }}
               />
               <Legend wrapperStyle={{ paddingTop: '10px' }} />
