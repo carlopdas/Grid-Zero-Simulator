@@ -294,3 +294,4 @@ export function financeForMode(mode: AnalysisMode, finance: { pvOnly: CashFlowRe
   if (mode === 'pv-bess') return finance.pvBess
   return buildCashFlow({ moduleSavings: 0, batterySavings: 0, investment: input.investment, battery: input.battery, generation: input.generation, bessActive: false })
 }
+
