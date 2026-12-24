@@ -130,15 +130,16 @@ export interface BatteryConfig {
   // Configurable charge/discharge windows
   chargeWindowStart: number // Hour to start charging from grid (e.g., 21.5 = 21:30)
   chargeWindowEnd: number // Hour to stop charging from grid (e.g., 17.5 = 17:30 next day)
-  dischargeWindowStart: number // Hour to start discharging (ponta) (e.g., 17.5 = 17:30)
-  dischargeWindowEnd: number // Hour to stop discharging (e.g., 21.5 = 21:30)
+  // Não entram mais no cálculo (item 11d): a descarga segue a ponta da tarifa. Ficam para abrir projetos salvos.
+  dischargeWindowStart: number
+  dischargeWindowEnd: number
   targetSocAtPeakStart: number // Target SOC (%) at the start of discharge window (default 95)
   // Investment for marginal analysis
   costPerKwh: number // R$/kWh - cost of battery capacity for ROI calculation
   socMode?: 'auto' | 'manual'
   catalogId?: string | null
-  cRate?: number
-  warrantyYears?: number
+  cRate?: number // dado do fabricante: só confere as potências de carga e descarga (aviso), não as limita
+  warrantyYears?: number // dado do fabricante, só para registro: a troca segue os ciclos e o modo de troca
   warrantedCycles?: number
   endOfLifeCapacity?: number
   replacementMode?: 'cycles' | 'fixed'
@@ -167,6 +168,8 @@ export type GridMode = 'zero-export' | 'net-metering'
 
 export interface TariffConfig {
   enabled: boolean
+  // energyRate, te e tusd não entram no cálculo (item 11d): ficam para abrir projetos salvos. A energia usa
+  // peakRate e offPeakRate, e o crédito de um posto no outro usa tePeak e teOffPeak.
   energyRate: number
   te: number
   tusd: number
@@ -175,7 +178,7 @@ export interface TariffConfig {
   contractedDemand: number // kW de demanda contratada
   demandRate: number // R$/kW - tarifa de demanda
   peakHours: { start: number; end: number } // Now supports half-hour (e.g., 17.5 = 17:30)
-  // Consumo por posto tarifario
+  // Consumo por posto da fatura: só para conferir a carga simulada na aba Tarifa (item 11d), não muda a simulação
   monthlyPeakConsumption: number // kWh/mes consumidos na ponta
   monthlyOffPeakConsumption: number // kWh/mes consumidos fora ponta
   // Fatura atual (teto de economia)
@@ -323,7 +326,7 @@ export interface InvestmentConfig {
 
 export interface SimWarning { id: string; severity: 'info' | 'warning' | 'error'; tab: TabKey; field?: string; message: string }
 export interface DayInfo { date: string; month: number; weekday: Weekday; isHoliday: boolean; holidayName?: string; isBusinessDay: boolean; operates: boolean }
-export interface BillLine { key: 'energyPeak' | 'energyOffPeak' | 'demand' | 'overrun' | 'fioB' | 'taxes' | 'minimum' | 'cip' | 'otherFixed'; label: string; quantity?: number; unit?: string; rate?: number; value: number }
+export interface BillLine { key: 'energyPeak' | 'energyOffPeak' | 'demand' | 'overrun' | 'fioB' | 'taxes' | 'minimum' | 'cip' | 'otherFixed' | 'savingsCap'; label: string; quantity?: number; unit?: string; rate?: number; value: number }
 export interface Bill { lines: BillLine[]; total: number }
 export interface DayResult { day: DayInfo; hourlyData: HourlySimulationResult[]; startSoc: number; endSoc: number; gridChargeShortfallKwh: number; iterations?: number; stable?: boolean }
 export interface MonthAgg {

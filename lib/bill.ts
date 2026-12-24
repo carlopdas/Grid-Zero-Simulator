@@ -1,4 +1,4 @@
-import type { Bill, BillLine, GDType, TariffConfig } from './grid-zero-types'
+import type { Bill, BillLine, GDType, MonthAgg, TariffConfig } from './grid-zero-types'
 
 // compensatedPeak / compensatedOffPeak: kWh de consumo de cada posto abatidos por créditos de energia
 // injetada (item 5). Ficam em zero em Grid Zero e na fatura sem sistema.
@@ -79,4 +79,33 @@ export function computeBill(input: BillInput, tariff: TariffConfig, year = tarif
     { key: 'otherFixed', label: 'Outros fixos', value: tariff.otherFixedMonthly ?? 0 },
   ]
   return { lines, total: Number.isFinite(total) ? total : 0 }
+}
+
+/**
+ * Consumo por posto da fatura conferido com a carga simulada (item 11d). Os dois campos da aba Tarifa não entram na
+ * simulação; servem para ver se o perfil de carga da aba Consumo bate com a fatura. Compara com o mês de referência
+ * da fatura, quando escolhido, ou com a média dos meses. Diferença em % do valor da fatura; null sem valor informado.
+ */
+export const POSTO_CHECK_TOLERANCE_PERCENT = 10
+export interface PostoConsumptionCheck {
+  basis: 'reference' | 'average'
+  month?: number
+  simulatedPeak: number
+  simulatedOffPeak: number
+  peakDiffPercent: number | null
+  offPeakDiffPercent: number | null
+}
+export function postoConsumptionCheck(tariff: TariffConfig, months: Pick<MonthAgg, 'month' | 'loadPeak' | 'loadOffPeak'>[]): PostoConsumptionCheck | null {
+  if (!tariff.enabled || months.length === 0) return null
+  const reference = tariff.billReferenceMonth == null ? undefined : months[tariff.billReferenceMonth - 1]
+  const simulatedPeak = reference ? reference.loadPeak : months.reduce((sum, month) => sum + month.loadPeak, 0) / months.length
+  const simulatedOffPeak = reference ? reference.loadOffPeak : months.reduce((sum, month) => sum + month.loadOffPeak, 0) / months.length
+  const diff = (simulated: number, informed: number | undefined) => typeof informed === 'number' && informed > 0 ? (simulated - informed) / informed * 100 : null
+  return {
+    basis: reference ? 'reference' : 'average',
+    ...(reference ? { month: reference.month } : {}),
+    simulatedPeak, simulatedOffPeak,
+    peakDiffPercent: diff(simulatedPeak, tariff.monthlyPeakConsumption),
+    offPeakDiffPercent: diff(simulatedOffPeak, tariff.monthlyOffPeakConsumption),
+  }
 }

@@ -57,7 +57,9 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   let discharged = 0, shortfall = 0, chargedToday = 0
   const hourlyData: HourlySimulationResult[] = []
   const chargeWindow = Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, battery.chargeWindowStart ?? 21, battery.chargeWindowEnd ?? 18) && !(tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end)))
-  const dischargeWindow = (hour: number) => inside(hour, battery.dischargeWindowStart ?? 18, battery.dischargeWindowEnd ?? 21)
+  // Item 11d: a descarga segue a ponta da tarifa; os campos de janela de descarga da bateria não entram mais.
+  // Aqui só serve para a carga fora da janela não cair no horário da ponta, também nos dias sem ponta.
+  const dischargeWindow = (hour: number) => inside(hour, tariff.peakHours.start, tariff.peakHours.end)
   const target = Math.min(battery.targetSocAtPeakStart ?? 95, maxSoc)
   for (let hour = 0; hour < 24; hour++) {
     const load = day.operates ? Math.max(0, load24[hour] ?? 0) : 0
@@ -316,8 +318,18 @@ export function simulateYear(inputs: SimulationInputs, year = referenceYearOf(in
   const savingsCapApplied = inputs.tariff.currentMonthlyBill > 0 && rawSavingsBeforeCap / 12 > savingsLimit
   const savingsCapCut = savingsCapApplied ? rawSavingsBeforeCap / 12 - savingsLimit : 0
   if (savingsCapApplied && rawSavingsBeforeCap > 0) {
-    const ratio = (savingsLimit * 12) / rawSavingsBeforeCap
-    months.forEach((month) => { month.billSavings *= ratio })
+    // Achado M10: a parte cortada pela trava volta para a fatura nova, numa linha própria, para que fatura atual
+    // menos fatura nova seja a economia mostrada, mês a mês. O corte se divide só entre os meses com economia, na
+    // proporção dela: um mês em que o sistema aumenta a fatura fica como está (antes a escala reduzia também a perda).
+    const totalCut = rawSavingsBeforeCap - savingsLimit * 12
+    const positive = months.reduce((sum, month) => sum + Math.max(0, month.billSavings), 0)
+    const share = positive > 0 ? Math.min(1, totalCut / positive) : 0
+    months.forEach((month) => {
+      if (!(month.billSavings > 0)) return
+      const cut = month.billSavings * share
+      month.billSavings -= cut
+      month.billAfter = { lines: [...month.billAfter.lines, { key: 'savingsCap', label: 'Ajuste da trava de economia', value: cut }], total: month.billAfter.total + cut }
+    })
   }
   months.forEach((month) => { month.savings = month.billSavings - month.generatorFuelCost })
   const annualBillSavings = months.reduce((s, month) => s + month.billSavings, 0)

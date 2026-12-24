@@ -35,6 +35,20 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
         : `a vida útil e a perda anual da bateria usam ${cycles} ciclos.`
       add('battery-cycles-zero', 'battery', `Ciclos garantidos em ${fmtNum(battery.warrantedCycles, 0)}: ${effect}`, 'warning', 'warrantedCycles')
     }
+    // C-rate (item 11d): dado do fabricante que o motor não usa para limitar a potência; o aviso confere as potências
+    // informadas com ele, por unidade.
+    const cRate = battery.cRate
+    if (typeof cRate === 'number' && cRate > 0 && battery.capacity > 0) {
+      const limit = cRate * battery.capacity
+      const over = (power: number) => Number.isFinite(power) && power > limit * (1 + 1e-6)
+      const charge = over(battery.chargePower), discharge = over(battery.dischargePower)
+      if (charge || discharge) {
+        const what = charge && discharge
+          ? `As potências de carga e de descarga (${fmtNum(battery.chargePower, 2)} e ${fmtNum(battery.dischargePower, 2)} kW por unidade) passam`
+          : charge ? `A potência de carga (${fmtNum(battery.chargePower, 2)} kW por unidade) passa` : `A potência de descarga (${fmtNum(battery.dischargePower, 2)} kW por unidade) passa`
+        add('battery-power-above-crate', 'battery', `${what} do limite pelo C-rate da aba (${fmtNum(cRate, 2)} C × ${fmtNum(battery.capacity, 2)} kWh = ${fmtNum(limit, 2)} kW). A simulação usa as potências informadas; confira o C-rate e as potências com o datasheet.`, 'warning', 'cRate')
+      }
+    }
   }
   if (bessOn && Math.abs((battery.minSoc ?? 0) - (100 - (battery.dod ?? 100))) > 0.5) add('dod-soc-mismatch', 'battery', 'DOD e SOC mínimo estão divergentes.', 'warning', 'dod')
   // Geração específica com a geração do ano que o motor usa (lib/generation.ts, item 11c), não com o total guardado.

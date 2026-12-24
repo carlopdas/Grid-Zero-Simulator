@@ -63,7 +63,9 @@ export const defaultBattery: BatteryConfig = {
   dischargeWindowStart: 18,
   dischargeWindowEnd: 21,
   targetSocAtPeakStart: 95,
-  costPerKwh: 1500
+  costPerKwh: 1500,
+  // Mesmo valor que a aba mostra e que um projeto salvo recebe ao abrir (item 11d).
+  cRate: 0.5
 }
 
 export const defaultGenerator: GeneratorConfig = {
