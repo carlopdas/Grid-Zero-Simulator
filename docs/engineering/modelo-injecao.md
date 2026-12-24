@@ -89,7 +89,7 @@ data, pelo sentido antigo (`legacyGdType` em `lib/bill.ts`).
 
 Energia ponta e fora ponta = (consumo da rede − kWh compensados no posto) × tarifa do posto. O Fio B entra
 como linha própria, os tributos incidem sobre tudo, e demanda, ultrapassagem, faturamento mínimo e trava de
-economia seguem como antes.
+economia seguem como antes (com a trava, a parte cortada entra na fatura nova como linha de ajuste, item 11d).
 
 Na divisão da economia por parcela, a injeção tem duas: o consumo abatido pelos créditos
 (`compensationSavings`, pela tarifa do posto) e o Fio B (`fioBCostMonthly`, que entra subtraindo), com o

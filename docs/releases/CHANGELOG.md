@@ -1,5 +1,46 @@
 # Histórico de alterações (versão de teste)
 
+## Item 11d do plano: entradas sem efeito e fatura nova com a trava (24/12/2026)
+
+Quarta parte do item 11 (achados M5 e M10). Cada campo que a tela mostrava e o motor ignorava passou a ter um uso
+ou saiu, e a tela diz qual dos dois.
+
+- Fatura nova com a trava de economia (M10): a trava cortava a economia, mas a fatura nova ficava como antes, e a
+  fatura atual menos a nova não dava a economia mostrada. Agora a parte cortada entra na fatura nova numa linha
+  própria, "Ajuste da trava de economia", e a conta fecha em cada mês, nos cartões de fatura e na planilha do
+  resumo mensal (o cartão Economia desconta também o diesel do gerador e diz isso). A cascata da aba Econômico
+  chega à fatura nova quando nenhuma parcela é negativa; ela não desenha parcela negativa (arbitragem que perde
+  dinheiro, por exemplo), e nesse caso termina abaixo da fatura nova, como antes. No cartão da trava, o valor
+  digitado passa a se chamar "fatura informada", para não confundir com o cartão "Fatura atual", que é a fatura
+  simulada sem o sistema. A economia do ano não muda. O corte passa a cair só nos meses com economia, na
+  proporção dela; antes a trava reduzia todos os meses na mesma proporção, inclusive a perda de um mês em que o
+  sistema aumentava a fatura.
+- Janela de descarga da bateria: os campos "Início Descarga" e "Fim Descarga" não mudavam a descarga, que sempre
+  seguiu a ponta da aba Tarifa. Saíram da tela, e a aba Bateria mostra o horário da ponta que vale. Os valores
+  guardados em projetos antigos são ignorados. Eles só entravam na opção `allowChargeOutsideWindow` (carga pela
+  rede fora da janela de carga), que vem só do arquivo do projeto e não tem campo na tela: nela, a carga a mais,
+  fora da janela de carga, não entra no horário da ponta da aba Tarifa, também nos dias sem ponta, como já
+  acontecia com a janela padrão. A janela de carga continua valendo como antes.
+  Só muda um projeto com essa opção ligada e a janela de descarga diferente da ponta.
+- C-rate e garantia (anos): continuam só como dados do fabricante, e a aba diz isso. O C-rate passa a conferir as
+  potências: quando a potência de carga ou de descarga por unidade passa de C-rate × capacidade, a aba Bateria
+  avisa. A simulação segue usando as potências informadas.
+- Consumo por posto na fatura (ponta e fora ponta, aba Tarifa): não entra na simulação, e agora a aba diz isso e
+  mostra a carga simulada do mês de referência da fatura, ou a média dos meses, ao lado. Diferença acima de 10% em
+  um posto aparece em destaque, para conferir o perfil de carga da aba Consumo.
+- Campos TE e TUSD da aba Tarifa: não entravam em nenhuma conta e saíram. A energia usa as tarifas de ponta e fora
+  ponta, e o crédito de um posto no outro usa a TE de cada posto, na parte de injeção. Os valores de projetos
+  antigos são lidos e ignorados, como o campo antigo `energyRate`, que não tinha tela.
+- Curva FV por planilha: o botão aceitava .xlsx, mas só lia CSV. Agora lê a primeira aba do .xlsx, com as mesmas
+  colunas do CSV, e entende células de data e de hora do Excel (`lib/spreadsheet.ts`). A importação do perfil de
+  carga usa a mesma leitura; ela aceitava .xls, que dava erro, e agora diz para salvar como .xlsx ou .csv.
+- C-rate padrão: 0,5, o mesmo que a aba mostrava e que um projeto salvo recebe ao abrir (`lib/defaults.ts`).
+- Sem mudança: o limite de geração sem inversor (`windowClipping`) segue sem campo próprio, em 100% da potência
+  instalada por padrão; um arquivo de projeto com outro valor mantém esse valor, que aparece na observação técnica.
+  O limite de verdade é a potência CA do inversor, na aba Fotovoltaico. O arquivo
+  `components/grid-zero/control-inputs.tsx` segue sem uso.
+- Números: nenhum dos 266 valores da regressão mudou (os cenários não usam trava nem carga fora da janela).
+
 ## Item 11c do plano: curva FV, curva importada e troca de modo (24/12/2026)
 
 Terceira parte do item 11 (achados M4 e M6). Detalhes em `docs/engineering/modelo-geracao.md`.

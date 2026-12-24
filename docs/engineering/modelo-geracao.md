@@ -50,6 +50,11 @@ em junho; a hora das 18 h fica com menos de 1% do dia, e das 19 h em diante não
 - CSV sem data, com 8.760 ou 8.784 linhas em ordem (0 h a 23 h de cada dia, a partir de 1º/1): também vira série.
 - Qualquer outro arquivo com um valor por hora: a média de cada hora vira a curva de um dia, repetida em todos os
   dias, e a aba diz isso.
+- Planilha .xlsx (item 11d, `lib/spreadsheet.ts`): vale a primeira aba, com as mesmas colunas; a primeira linha com
+  dados é o cabeçalho. Células de data e de hora do Excel valem como data e hora (lidas em UTC e arredondadas ao
+  minuto). Não são lidas: hora guardada como fração do dia sem formato de hora (cai na hora 0) e planilha no
+  sistema de datas de 1904 com a hora em coluna própria. Arquivo .xls (Excel 97-2003) não é lido, e a aba pede
+  .xlsx ou .csv.
 - Valores negativos contam como 0. Vírgula ou ponto como decimal.
 - Num ano simulado bissexto com série de 8.760 horas, o 29/02 repete o 28/02; com série de 8.784 horas num ano
   comum, o 29/02 da série fica de fora.

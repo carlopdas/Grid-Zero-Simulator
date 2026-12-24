@@ -38,6 +38,18 @@ plano de correção (23/12/2026).
 | Arbitragem ligada, "Otimização Automática" (`auto_optimization`) | sim | sim, até o SOC alvo no início da ponta | só na ponta |
 | Arbitragem ligada, "Apenas Arbitragem" (`arbitrage_only`) | não | sim, até o SOC alvo no início da ponta | só na ponta |
 
+### Janelas, C-rate e garantia (item 11d)
+
+- A descarga "só na ponta" segue o horário de ponta da aba Tarifa, nos dias úteis. Os campos "Início
+  Descarga" e "Fim Descarga" da aba Bateria nunca entraram nessa regra e saíram da tela; a aba diz qual horário
+  vale. Os valores guardados em projetos antigos são lidos e ignorados.
+- Com `allowChargeOutsideWindow` (só no arquivo do projeto, sem campo na tela), a rede pode carregar a bateria
+  fora da janela de carga, menos no horário da ponta da aba Tarifa, também nos dias sem ponta (antes valia a
+  janela de descarga, que por padrão era o mesmo horário).
+- C-rate e garantia em anos são dados do fabricante: não limitam nada. As potências de carga e descarga são as
+  informadas, e a troca da bateria segue os ciclos garantidos e o modo de troca. Quando a potência de carga ou
+  de descarga por unidade passa de C-rate × capacidade, a aba Bateria avisa (`battery-power-above-crate`).
+
 ## Recarga pela rede
 
 A energia que falta para o SOC alvo é dividida pelas horas da janela de carga que restam até o início

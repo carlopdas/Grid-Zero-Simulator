@@ -51,7 +51,9 @@ L/h = F0 × potência nominal + F1 × potência entregue
 
 Custo do mês = litros do mês × preço do diesel. A economia do mês é a economia da fatura menos o custo do
 diesel. A trava de economia (fatura informada menos o custo fixo mínimo) vale só para a fatura e é aplicada
-antes de descontar o diesel; o "% da fatura" da trava também é medido só na fatura.
+antes de descontar o diesel; o "% da fatura" da trava também é medido só na fatura. A parte que a trava
+corta entra na fatura nova como linha "Ajuste da trava de economia" (item 11d): fatura antes − fatura depois =
+economia na fatura, em cada mês.
 
 O resultado anual traz os litros, o custo, as horas ligado, as partidas e `generatorNetSavings`: a economia
 com o gerador menos a economia da mesma simulação sem ele (energia, demanda e trava incluídas). Partidas
@@ -80,8 +82,9 @@ inteiro.
 - Análise Econômica: o cartão de economia avisa quanto de diesel já foi descontado; as duas listas de
   parcelas ganham a linha do gerador (energia evitada menos diesel) e o selo do modo diz "+ gerador". O
   gráfico em cascata vai da fatura atual à fatura nova: inclui a energia que o gerador evitou e não inclui o
-  diesel, que não entra na fatura. Quando a trava de economia atua, os degraus não chegam à fatura nova
-  (com ou sem gerador; vem de antes do item 3 e segue como pendência da tela).
+  diesel, que não entra na fatura. Quando a trava de economia atua, a parte cortada entra na fatura nova como
+  "Ajuste da trava de economia" (item 11d), e os degraus chegam à fatura nova quando nenhuma parcela é negativa
+  (a cascata não desenha parcela negativa).
 - Relatório: "Redução estimada da fatura" é só a fatura; o diesel aparece em linha própria e no JSON.
 - Exportação da simulação: a planilha do dia traz a coluna do gerador, e o resumo mensal traz economia na
   fatura, energia do gerador, litros, custo do diesel e a economia final.
