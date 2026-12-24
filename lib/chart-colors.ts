@@ -8,5 +8,6 @@ export const ENERGY_SERIES = {
   discharge: { key: 'discharge', label: 'Descarga bateria', color: 'var(--chart-discharge)', style: 'solid' },
   gridImport: { key: 'gridImport', label: 'Importação da rede', color: 'var(--chart-import)', style: 'solid' },
   gridExport: { key: 'gridExport', label: 'Injeção na rede', color: 'var(--chart-export)', style: 'solid' },
+  generator: { key: 'generator', label: 'Gerador', color: 'var(--chart-generator)', style: 'solid' },
   soc: { key: 'soc', label: 'SOC', color: 'var(--chart-soc)', style: 'dashed' },
 } as const

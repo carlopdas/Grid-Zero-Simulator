@@ -43,6 +43,8 @@
   --chart-soc: #16a34a;
   --chart-grid-charge: #14b8a6;
   --chart-discharge: #15803d;
+  /* Gerador (item 12): ocre, distinto do sol, do corte (vermelho) e das cores da bateria (verdes). */
+  --chart-generator: #a16207;
   
   --chart-1: var(--chart-load);
   --chart-2: var(--chart-solar);
@@ -65,7 +67,7 @@
   --solar-foreground: #1e293b;
   --battery: #22c55e;
   --battery-foreground: #ffffff;
-  --generator: #ef4444;
+  --generator: var(--chart-generator);
   --generator-foreground: #ffffff;
   --curtailed: #ef4444;
   --curtailed-foreground: #ffffff;
@@ -110,6 +112,8 @@
   --chart-soc: #16a34a;
   --chart-grid-charge: #14b8a6;
   --chart-discharge: #15803d;
+  /* Gerador (item 12): ocre, distinto do sol, do corte (vermelho) e das cores da bateria (verdes). */
+  --chart-generator: #a16207;
   
   --chart-1: var(--chart-load);
   --chart-2: var(--chart-solar);
@@ -130,7 +134,7 @@
   --solar-foreground: #1e293b;
   --battery: #22c55e;
   --battery-foreground: #ffffff;
-  --generator: #ef4444;
+  --generator: var(--chart-generator);
   --generator-foreground: #ffffff;
   --curtailed: #ef4444;
   --curtailed-foreground: #ffffff;
