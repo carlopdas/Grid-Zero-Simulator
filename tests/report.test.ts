@@ -113,7 +113,7 @@ describe('relatório', () => {
       assert.ok(lines.length > 0, id)
       for (const line of lines) {
         assert.ok(!/curtail/i.test(line), `${id}: ${line}`)
-        // Toda energia em kWh nas observações do ano vem com /ano (a falta de recarga é por dia de ocorrência).
+        // Toda energia em kWh nas observações do ano vem com /ano.
         if (/\d kWh(?!\/)/.test(line)) assert.match(line, / em \d+ dia/, `${id}: ${line}`)
       }
     }
@@ -122,11 +122,11 @@ describe('relatório', () => {
   })
 
   test('avisos listados no relatório: totais do ano com a unidade do ano e números no formato brasileiro', () => {
-    // Mesma lista que o relatório mostra: os avisos da simulação, menos o bill-divergence.
+    // Mesma lista que o relatório mostra: todos os avisos da simulação.
     const cases = [makeInputs({ mode: 'pv-bess', bess: true, arbitrage: true, strategy: 'arbitrage_only', chargePower: 5 }), makeInputs({ ...scenario('h2').options }), makeInputs({ ...scenario('d2').options, dieselPrice: 20 })]
     let checked = 0
     for (const inputs of cases) {
-      const warnings = simulateYear(inputs, REFERENCE_YEAR, false).warnings.filter((w) => w.id !== 'bill-divergence')
+      const warnings = simulateYear(inputs, REFERENCE_YEAR, false).warnings
       for (const { id, message } of warnings) {
         checked++
         assert.ok(!/\d\.\d/.test(message.replace(/\d{1,3}(\.\d{3})+(,\d+)?/g, 'N').replace(/\d+,\d+/g, 'N').replace(/14\.300/g, 'N')), `${id}: ponto decimal em "${message}"`)
@@ -137,5 +137,15 @@ describe('relatório', () => {
     const shortfall = simulateYear(cases[0], REFERENCE_YEAR, false).warnings.find((w) => w.id === 'grid-charge-shortfall')
     assert.ok(shortfall)
     assert.match(shortfall.message, /kWh no ano/)
+  })
+
+  test('a fatura que diverge da informada continua no relatório, com vírgula decimal', () => {
+    const inputs = makeInputs({ ...scenario('b').options })
+    inputs.tariff.currentMonthlyBill = 90000
+    const warning = simulateYear(inputs, REFERENCE_YEAR, false).warnings.find((w) => w.id === 'bill-divergence')
+    assert.ok(warning)
+    assert.match(warning.message, /diverge \d+,\d%/)
+    const source = readFileSync(join(process.cwd(), 'components/grid-zero/report-generator.tsx'), 'utf8')
+    assert.match(source, /const optimizationWarnings = results\.warnings \?\? \[\]/, 'o relatório lista todos os avisos')
   })
 })
