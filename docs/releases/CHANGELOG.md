@@ -1,5 +1,43 @@
 # Histórico de alterações (versão de teste)
 
+## Item 10 do plano: fluxo de energia e painel de observações (24/12/2026)
+
+Os dois tinham entrado na versão de teste em 22/12 sem validação técnica. Agora estão conferidos contra o
+motor corrigido (itens 2 a 5) e contra a referência independente.
+
+- Fluxo de energia: o balanço não fechava quando a bateria terminava o dia (ou o ano) com mais ou menos
+  energia do que começou; a diferença aparecia na linha "Diferença". Entraram dois nós, "Já na bateria"
+  (energia guardada antes e usada no período) e "Fica na bateria" (energia que entrou e continua guardada),
+  e as entradas passaram a ser iguais às saídas em todos os dias e no ano. As ligações pequenas (menos de
+  0,05 kWh) continuam fora do desenho, mas agora entram nos totais. A conta foi para `lib/energy-flow.ts`.
+- A capacidade usada no fluxo é a do motor (pelo menos 1 unidade); com quantidade 0 as perdas da bateria
+  saíam erradas.
+- Rótulos em português ("Sobra cortada" no lugar de "Curtailment", "Perdas da bateria") e o gerador com cor
+  própria (antes tinha a mesma cor da injeção na rede).
+- Observações: saíram as que repetiam avisos da simulação (fatura diferente da informada, falta de recarga
+  pela rede, SOC inicial que não estabiliza) e a "Potencial para baterias", que repetia a de corte. A de
+  corte agora diz quanto do corte cai em fins de semana e feriados e se a bateria já estava cheia, para não
+  sugerir bateria maior quando ela está cheia. A "Bateria pouco utilizada" usava 98% de SOC como "cheia"
+  também na arbitragem, em que o alvo é o SOC do início da ponta (95% no padrão), e sugeria ampliar a janela
+  de descarga, que não muda a simulação. Agora ela só aparece com menos de meio ciclo por dia útil e mostra
+  fatos medidos (ciclos, dias com a bateria cheia, SOC médio no fim da ponta, carga da ponta que veio da
+  rede ou do gerador com a bateria na potência máxima e ainda com energia). O painel não simula de novo, então
+  não afirma o efeito de uma mudança: propõe simular com mais potência de descarga ou com um SOC alvo menor
+  (este só na otimização automática; na estratégia só arbitragem ele não muda a compra) e lembra que o
+  investimento total, digitado na aba Econômico, não muda com a capacidade. As revisões mostraram que diagnósticos como "a potência de carga
+  limita" ou "mais FV" erravam em parte dos casos, e eles saíram. Não chegar ao SOC alvo pela rede fica com
+  o aviso de falta de recarga. A de carga pela rede segue a estratégia e diz só de onde vem a energia (não
+  afirma de onde vem a economia, que com gerador vem em geral do diesel evitado). A do gerador diz o custo do diesel
+  descontado da economia só quando há preço do diesel e tarifa; sem preço, o aviso de diesel sem preço já
+  explica.
+- Relatório: a fatura que diverge da informada estava fora da lista do relatório e entrava pela observação
+  que saiu; agora o relatório lista todos os avisos, e o aviso usa vírgula decimal.
+- Conceitos e notas técnicas do painel passaram a seguir a configuração: Grid Zero ou injeção na rede, a
+  estratégia que a bateria de fato usa (sem tarifa, a arbitragem opera em autoconsumo), a regra do gerador (só na
+  ponta ou a qualquer hora, potência mínima) e o limite do inversor (potência CA ou window clipping). Antes
+  diziam que a exportação era sempre zero e que o gerador ligava sempre que faltasse energia.
+- Nenhum número do teste de regressão mudou.
+
 ## Item 9 do plano: página inicial (24/12/2026)
 
 - A8: a página inicial trazia números, clientes e um depoimento sem nenhuma fonte no projeto: "98.5% de
