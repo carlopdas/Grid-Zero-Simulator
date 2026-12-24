@@ -22,6 +22,14 @@ export const defaultConsumption: ConsumptionProfile = {
   monthlyProfile: DAYS_IN_MONTH.map((days) => 100 * days)
 }
 
+const defaultMonthlyGeneration = DEFAULT_MONTHLY_IRRADIANCE.map((irr, index) => {
+  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
+  return generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * daysInMonth
+})
+const defaultAnnualGeneration = defaultMonthlyGeneration.reduce((a, b) => a + b, 0)
+
+// Item 11: o total do ano e a média do mês começavam em 0, embora a geração dos 12 meses já estivesse preenchida;
+// a tela mostrava "Média mensal 0 kWh" e o aviso de geração específica 0 kWh/kWp/ano na primeira simulação.
 export const defaultGeneration: GenerationData = {
   mode: 'synthetic',
   seasonalityMode: 'auto',
@@ -29,12 +37,9 @@ export const defaultGeneration: GenerationData = {
   installedPower: 15,
   performanceRatio: 80,
   irradiance: defaultIrradiance,
-  annualGeneration: 0,
-  monthlyAverage: 0,
-  monthlyGeneration: DEFAULT_MONTHLY_IRRADIANCE.map((irr, index) => {
-    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
-    return generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * daysInMonth
-  })
+  annualGeneration: defaultAnnualGeneration,
+  monthlyAverage: defaultAnnualGeneration / 12,
+  monthlyGeneration: defaultMonthlyGeneration,
 }
 
 export const defaultBattery: BatteryConfig = {

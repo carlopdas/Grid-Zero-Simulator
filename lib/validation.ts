@@ -2,20 +2,46 @@ import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types
 import { resolveGenerator } from './generator'
 import { impliedFactorText, impliedMonthlyFactors } from './consumption'
 import { fmtNum } from './format'
+import { FINANCE_DEFAULTS } from './finance'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
   const { battery, generation, consumption, tariff } = inputs
   const minimum = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
   const add = (id: string, tab: SimWarning['tab'], message: string, severity: SimWarning['severity'] = 'warning', field?: string) => warnings.push({ id, tab, message, severity, ...(field ? { field } : {}) })
-  if (battery.initialSoc < minimum) add('initial-soc-low', 'battery', `SOC inicial ${battery.initialSoc}% abaixo do mínimo efetivo ${minimum}%: usando ${minimum}%`, 'warning', 'initialSoc')
-  if (battery.initialSoc > battery.maxSoc) add('initial-soc-high', 'battery', `SOC inicial acima do máximo ${battery.maxSoc}%; será limitado.`, 'warning', 'initialSoc')
-  if ((battery.arbitrageMinSoc ?? 0) < minimum) add('reserve-below-min', 'battery', 'A reserva está abaixo do SOC mínimo efetivo.', 'warning', 'arbitrageMinSoc')
-  if ((battery.targetSocAtPeakStart ?? 0) > battery.maxSoc) add('target-above-max', 'battery', 'O SOC alvo supera o SOC máximo.', 'warning', 'targetSocAtPeakStart')
-  if (Math.abs((battery.minSoc ?? 0) - (100 - (battery.dod ?? 100))) > 0.5) add('dod-soc-mismatch', 'battery', 'DOD e SOC mínimo estão divergentes.', 'warning', 'dod')
-  if (generation.installedPower > 0) {
-    const specific = generation.annualGeneration / generation.installedPower
-    if (Number.isFinite(specific) && (specific < 1100 || specific > 2000)) add('specific-yield', 'pv', `Geração específica ${fmtNum(specific, 0)} kWh/kWp/ano fora de 1.100–2.000.`, 'warning', 'annualGeneration')
+  // Avisos da bateria só quando ela entra na simulação, e cada um só quando o campo é usado (item 11): antes, o estado
+  // inicial, com a bateria desligada, já mostrava "A reserva está abaixo do SOC mínimo efetivo".
+  const bessOn = battery.enabled && inputs.analysisMode === 'pv-bess'
+  const manualSoc = battery.socMode === 'manual' // no modo automático o SOC inicial não é usado e o campo fica escondido
+  if (bessOn && manualSoc && battery.initialSoc < minimum) add('initial-soc-low', 'battery', `SOC inicial ${battery.initialSoc}% abaixo do mínimo efetivo ${minimum}%: usando ${minimum}%`, 'warning', 'initialSoc')
+  if (bessOn && manualSoc && battery.initialSoc > battery.maxSoc) add('initial-soc-high', 'battery', `SOC inicial acima do máximo ${battery.maxSoc}%; será limitado.`, 'warning', 'initialSoc')
+  if (bessOn && battery.arbitrageEnabled && (battery.arbitrageMinSoc ?? 0) < minimum) add('reserve-below-min', 'battery', 'A reserva está abaixo do SOC mínimo efetivo.', 'warning', 'arbitrageMinSoc')
+  // O SOC alvo do início da ponta só vale quando a bateria carrega pela rede (year-simulation.ts).
+  const gridCharging = battery.arbitrageEnabled && tariff.enabled && battery.arbitrageStrategy !== 'solar_only'
+  if (bessOn && gridCharging && (battery.targetSocAtPeakStart ?? 0) > battery.maxSoc) add('target-above-max', 'battery', 'O SOC alvo supera o SOC máximo.', 'warning', 'targetSocAtPeakStart')
+  // Faixa de SOC vazia, quantidade e eficiência fora do que o motor usa (item 11, M8).
+  if (bessOn) {
+    if (battery.maxSoc <= minimum) add('soc-range-empty', 'battery', `O SOC máximo (${fmtNum(battery.maxSoc, 0)}%) não passa do mínimo efetivo (${fmtNum(minimum, 0)}%): a bateria fica sem energia útil.`, 'warning', 'maxSoc')
+    if (!((battery.quantity ?? 1) >= 1)) add('battery-quantity-zero', 'battery', 'Quantidade de baterias abaixo de 1: a simulação usa 1 unidade.', 'warning', 'quantity')
+    if (!((battery.efficiency ?? 0) > 0)) add('battery-efficiency-zero', 'battery', 'Eficiência da bateria em 0%: a bateria não devolve energia.', 'warning', 'efficiency')
+    // lib/finance.ts troca ciclos garantidos de 0 pelo padrão, então o aviso diz qual número entra na conta.
+    if (typeof battery.warrantedCycles === 'number' && !(battery.warrantedCycles > 0)) {
+      const cycles = fmtNum(FINANCE_DEFAULTS.warrantedCycles, 0)
+      // No intervalo fixo a vida útil não depende dos ciclos; só a perda anual usa o padrão.
+      const effect = battery.replacementMode === 'fixed'
+        ? `a perda anual da bateria usa ${cycles} ciclos (a vida útil segue o intervalo fixo).`
+        : `a vida útil e a perda anual da bateria usam ${cycles} ciclos.`
+      add('battery-cycles-zero', 'battery', `Ciclos garantidos em ${fmtNum(battery.warrantedCycles, 0)}: ${effect}`, 'warning', 'warrantedCycles')
+    }
+  }
+  if (bessOn && Math.abs((battery.minSoc ?? 0) - (100 - (battery.dod ?? 100))) > 0.5) add('dod-soc-mismatch', 'battery', 'DOD e SOC mínimo estão divergentes.', 'warning', 'dod')
+  // Geração específica com a geração dos 12 meses que o motor usa (o campo do total do ano podia estar
+  // desatualizado, como no estado inicial). No modo manual a tela diz que não se aplica.
+  const inputMode = generation.inputMode ?? (generation.mode === 'manual' ? 'imported' : 'calculated')
+  if (generation.installedPower > 0 && inputMode !== 'manual' && inputs.analysisMode !== 'load-only') {
+    const annual = (generation.monthlyGeneration ?? []).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0)
+    const specific = annual / generation.installedPower
+    if (Number.isFinite(specific) && (specific < 1100 || specific > 2000)) add('specific-yield', 'pv', `Geração específica ${fmtNum(specific, 0)} kWh/kWp/ano fora de 1.100–2.000.`, 'warning', 'installed')
   }
   if (tariff.currentMonthlyBill > 0 && result?.months?.length) {
     const selected = tariff.billReferenceMonth == null ? null : result.months[tariff.billReferenceMonth - 1]
@@ -38,7 +64,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     if (lost > 0) add('monthly-kwh-without-profile', 'consumption', `Há kWh informados em meses sem nenhum perfil de carga (${lost.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh/ano): sem perfil, esse consumo não entra na simulação.`, 'warning')
   }
   if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings - 0.01) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
-  if (battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
+  if (bessOn && battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
   // Injeção na rede (item 5).
   if (tariff.gridMode === 'net-metering' && inputs.analysisMode !== 'load-only') {
     const kwh = (value: number) => `${value.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh`
@@ -59,7 +85,9 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     if (generator.fuelPricePerLiter <= 0 || (generator.fuelInterceptLPerHKw <= 0 && generator.fuelSlopeLPerKwh <= 0)) add('generator-no-fuel-price', 'battery', 'Sem preço do diesel ou sem curva de consumo, a economia não desconta o combustível do gerador.', 'warning', 'fuelPricePerLiter')
     // Comparação com a mesma simulação sem o gerador (energia, demanda e trava), feita no motor.
     const net = result?.generatorNetSavings
-    if (net !== undefined && net < -0.01) add('generator-uneconomic', 'battery', `O gerador reduz a economia em ${brl(-net)}/ano: o diesel custa mais do que ele evita na fatura.`, 'warning', 'dispatchMode')
+    if (net !== undefined && net < -0.01) add('generator-uneconomic', 'battery', tariff.enabled
+      ? `O gerador reduz a economia em ${brl(-net)}/ano: o diesel custa mais do que ele evita na fatura.`
+      : `O gerador reduz a economia em ${brl(-net)}/ano: com a tarifa desligada, a fatura não entra na conta e só o diesel aparece.`, 'warning', 'dispatchMode')
   }
   if (result?.days?.some((day) => day.stable === false)) add('unstable-soc', 'battery', 'O SOC inicial não estabilizou após as iterações previstas.', 'warning', 'socMode')
   return warnings

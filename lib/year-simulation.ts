@@ -4,6 +4,7 @@ import { computeBill } from './bill'
 import { validateInputs } from './validation'
 import { generatorDispatch, generatorFuelLiters, resolveGenerator } from './generator'
 import { batteryUsableKwh } from './finance'
+import { batteryBankKwh } from './energy-flow'
 
 const inside = (hour: number, start: number, end: number) => {
   const center = hour + 0.5
@@ -383,10 +384,12 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     pvOnly: { label: `Só FV${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill, dischargedKwh: discharged },
     pvBess: { label: `FV + bateria${withGenerator}`, annualSavings, monthlySavings: annualSavings / 12, annualBillBefore: baselineBill, annualBillAfter: actualBill, dischargedKwh: discharged },
   }
+  // Energia guardada no fim menos no início do ano, com o banco como o motor o usa (pelo menos 1 unidade; item 11).
+  const storageChangeKwh = (days.at(-1)!.endSoc - days[0].startSoc) / 100 * batteryBankKwh(inputs.battery, inputs.analysisMode)
   const emptyResults: SimulationResults = {
     hourlyData: selectedDay.hourlyData, days, months,
     totalGenerated, totalConsumed, clippingLoss, solarDirectConsumption: solarDirect, solarBatteryCharge: chargedSolar, gridBatteryCharge: chargedGrid,
-    batteryLosses: chargedSolar + chargedGrid - discharged - ((days.at(-1)!.endSoc - days[0].startSoc) / 100 * inputs.battery.capacity * (inputs.battery.quantity ?? 1)), storageVariationKwh: (days.at(-1)!.endSoc - days[0].startSoc) / 100 * inputs.battery.capacity * (inputs.battery.quantity ?? 1),
+    batteryLosses: chargedSolar + chargedGrid - discharged - storageChangeKwh, storageVariationKwh: storageChangeKwh,
     selfConsumption: selfConsumed, selfConsumptionPercent: totalGenerated > 0 ? selfConsumed / totalGenerated * 100 : 0, curtailedEnergy: curtailed, curtailedPercent: totalGenerated > 0 ? curtailed / totalGenerated * 100 : 0,
     storedEnergy: chargedSolar + chargedGrid, dischargedEnergy: discharged, generatorEnergy: flatRows.reduce((s, r) => s + r.generatorOutput, 0),
     generatorFuelLiters: months.reduce((s, m) => s + m.generatorFuelLiters, 0), generatorFuelCost: annualFuelCost,

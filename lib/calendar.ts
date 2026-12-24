@@ -45,10 +45,13 @@ export function buildYear(year: number, tariff: TariffConfig, consumption: Consu
   return all
 }
 
+// Carga de cada hora em kW. Valor negativo ou inválido conta como 0 (item 11, M8): antes, um kW negativo vindo de
+// um CSV entrava na soma do mês e mudava a escala dos outros dias, embora a hora fosse simulada com carga 0.
+const kw = (value: unknown) => { const n = Number(value ?? 0); return Number.isFinite(n) ? Math.max(0, n) : 0 }
 export function getDayBaseLoad(consumption: ConsumptionProfile, day: DayInfo): number[] {
   const weekly = consumption.weekly
-  if (!weekly) return Array.from({ length: 24 }, (_, hour) => Number(consumption.hourlyProfile?.[hour] ?? 0))
+  if (!weekly) return Array.from({ length: 24 }, (_, hour) => kw(consumption.hourlyProfile?.[hour]))
   const profileId = weekly.dayAssignment[day.weekday]
   const profile = profileId === null ? undefined : weekly.profiles.find((item) => item.id === profileId)
-  return Array.from({ length: 24 }, (_, hour) => day.operates ? Number(profile?.hourly?.[hour] ?? 0) : 0)
+  return Array.from({ length: 24 }, (_, hour) => day.operates ? kw(profile?.hourly?.[hour]) : 0)
 }
