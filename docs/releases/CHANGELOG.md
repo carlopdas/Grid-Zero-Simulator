@@ -1,5 +1,34 @@
 # Histórico de alterações (versão de teste)
 
+## Item 11b do plano: calendário da ponta e ponta de 3 h (24/12/2026)
+
+Segunda parte do item 11. A regra é a da REN ANEEL 1.000/2021, art. 2º, XXXVIII, "a", na redação da REN
+1.101/2024: a ponta tem 3 horas diárias consecutivas, definidas pela distribuidora, e não se aplica aos sábados,
+domingos, terça-feira de Carnaval, Sexta-feira da Paixão, Corpus Christi e aos feriados nacionais de 1º/1, 21/4,
+1º/5, 7/9, 12/10, 2/11, 15/11, 20/11 e 25/12.
+
+- Feriados móveis (M3): antes dependiam da chave "Incluir Carnaval, Sexta-feira Santa e Corpus Christi",
+  desligada por padrão. Desligada, a terça de Carnaval, a Sexta-feira da Paixão e o Corpus Christi contavam
+  como dias com ponta; ligada, a segunda de Carnaval também saía da ponta, o que a ANEEL não prevê. Agora os três
+  dias da ANEEL ficam sempre fora da ponta e a segunda de Carnaval tem ponta. A chave saiu da aba Tarifas, que
+  passa a mostrar a regra; o campo continua nos projetos salvos, mas não é mais lido. Em 2026 são 250 dias com
+  ponta (antes 253 no padrão e 249 com a chave ligada).
+- 20 de novembro: só fica fora da ponta a partir de 2024, quando entrou na lista da ANEEL.
+- Ponta padrão de 3 h: era 17:30 às 21:30 (4 h). Agora é 18 h às 21 h, e as janelas de carga (21 h às 18 h) e de
+  descarga (18 h às 21 h) da bateria acompanham. O horário certo é o da distribuidora e continua editável. Um
+  projeto importado sem horário de ponta ou sem janelas da bateria passa a receber esses valores; os que trazem
+  os horários gravados abrem com eles.
+- Aviso novo `peak-not-3h` (informação): aparece quando a ponta informada não tem 3 horas.
+- A aba Tarifas lembra que feriado municipal ou estadual não tira a ponta pela regra da ANEEL.
+- Números: em todos os cenários com tarifa mudam as faturas e a economia, porque três dias úteis deixam de ter
+  ponta (por exemplo, no cenário a a fatura antes cai de R$ 444.624,00 para R$ 443.425,20 e a economia de
+  R$ 105.720,34 para R$ 105.661,28). Com arbitragem (c1, c2) e com gerador na ponta (d) mudam também a energia
+  da bateria e do gerador nesses dias: o gerador do cenário d passa de 43.206,9 kWh para 42.693,5 kWh, 759 para
+  750 horas e 253 para 250 partidas. Conferência: o motor anterior, com 17/02, 03/04 e 04/06 marcados como
+  feriados, dá exatamente os mesmos 266 números da regressão.
+- Ainda falta: ponta e janelas que começam ou terminam na meia hora (como 17:30) continuam contadas por hora
+  cheia. Isso fica para a entrega 11b2.
+
 ## Item 11a do plano: estado inicial e validação de entradas (24/12/2026)
 
 O item 11 (achados médios) entra em partes, uma de cada vez. Esta é a primeira.

@@ -21,11 +21,11 @@ usam um cliente comercial fictício (`tests/helpers/fixtures.ts`); nenhum dado r
 | `energy-flow.test.ts` | Fluxo de energia (item 10): entradas = saídas, com diferença menor que 0,1 kWh, em todos os dias e no ano de cada cenário, contando a energia que já estava na bateria e a que fica nela; sol, rede, gerador e carga iguais aos totais do motor; perdas da bateria iguais a carga × (1 − η) + descarga × (1/η − 1); cada ligação, por dia e no ano, igual à da referência independente nos cenários sem arbitragem; capacidade do banco igual à do motor. |
 | `insights.test.ts` | Observações automáticas e notas técnicas (item 10): não repetem os avisos da simulação; a sobra cortada aparece uma vez e nunca com injeção, e a sugestão diz se a bateria já estava cheia ou se a estratégia não guarda sol; nenhuma sugestão manda mexer na janela de descarga, no window clipping ou na potência de carga; a bateria que chega ao SOC alvo da ponta não é marcada; "Bateria pouco utilizada" mostra só fatos medidos e propõe o teste sem afirmar o efeito (simular com mais potência de descarga, conferido com e sem gerador; SOC alvo menor só na otimização automática, porque em só arbitragem não muda a compra; potência de carga não, porque no `b` e no `e` não muda nada; sem dizer que capacidade menor reduz o investimento, que é digitado); o gerador só diz que o diesel sai da economia quando há preço e tarifa; conceitos e notas seguem o modo de ligação à rede, a estratégia da bateria, o gerador e o limite do inversor. |
 | `inputs.test.ts` | Estado inicial e entradas (item 11a, M8): leitura dos campos numéricos (vazio e inválido valem 0, nada negativo, teto e inteiro), nenhum campo das abas Bateria, Tarifa, Fotovoltaico e Gerador volta ao padrão na tela ao digitar 0 (ciclos garantidos em 0 continuam valendo 6.000 na conta, agora com aviso); SOC sugerido do modelo salvo entre 0 e 100; total do ano e média do mês da geração iguais aos 12 meses no estado inicial, e a primeira simulação sem aviso; avisos da bateria só com a bateria na simulação; kW negativo conta como 0 sem mudar a escala do mês; perdas da bateria com quantidade 0 iguais às de 1 unidade e às do fluxo de energia; avisos de faixa de SOC vazia, quantidade, eficiência e ciclos garantidos; aviso do gerador sem falar de fatura com a tarifa desligada. |
-| `calendar.test.ts` | 365 dias, fins de semana, feriados nacionais fixos, modo de dias úteis fixos, perfil por dia da semana. |
-| `validation.test.ts` | Avisos para dados inválidos ou incompletos. |
+| `calendar.test.ts` | 365 dias, fins de semana, feriados nacionais fixos, modo de dias úteis fixos, perfil por dia da semana; pela REN ANEEL 1.000/2021 (item 11b), terça de Carnaval, Sexta-feira da Paixão e Corpus Christi sempre fora da ponta e segunda de Carnaval com ponta, em 2026 e 2027, 250 dias com ponta em 2026, 20/11 fora da ponta só a partir de 2024; ponta padrão de 3 h (18 h às 21 h) com as janelas da bateria alinhadas. |
+| `validation.test.ts` | Avisos para dados inválidos ou incompletos; ponta diferente de 3 h vira informação (item 11b), sem aviso com 3 h, inclusive com meia hora ou virando a meia-noite, nem sem tarifa. |
 | `battery-dispatch.test.ts` | Estratégias da bateria (`docs/engineering/modelo-bess.md`): autoconsumo ≤ 100% e descarga solar dentro do que entrou de sol; nenhuma hora com descarga e recarga pela rede juntas; SOC no alvo no início da ponta em pelo menos 95% dos dias úteis; sem sol excedente, nenhuma descarga conta como solar; sem tarifa, a arbitragem opera como autoconsumo; mais potência de carga não reduz a economia; `solar_only` não compra da rede; arbitragem só descarrega na ponta; `arbitrage_only` não carrega com sol; falta de recarga medida no início da ponta. |
-| `generator.test.ts` | Gerador (`docs/engineering/modelo-gerador.md`): "Sem sistema" com economia zero; litros e custo pela curva de consumo; economia = fatura antes − fatura depois − diesel, por mês e no ano; trava de economia aplicada à fatura antes do diesel; parcelas da economia somam o total; energia evitada fixada no cenário `d`; potência mínima (abaixo dela a rede atende); modo "só na ponta" com e sem tarifa; aviso de gerador que reduz a economia pela comparação sem gerador (e sem acusar o gerador que corta ultrapassagem); aviso de diesel sem preço; horas e partidas com valores fixados; nomes dos cenários; projeto antigo usa os padrões. |
-| `known-issues.test.ts` | Problemas confirmados na Etapa 1, escritos como o comportamento correto. Marcados `todo`: aparecem no resultado sem reprovar a suíte. Quem corrige o item do plano tira o `todo`, e o teste passa a ser obrigatório. |
+| `generator.test.ts` | Gerador (`docs/engineering/modelo-gerador.md`): "Sem sistema" com economia zero; litros e custo pela curva de consumo; economia = fatura antes − fatura depois − diesel, por mês e no ano; trava de economia aplicada à fatura antes do diesel; parcelas da economia somam o total; energia evitada fixada no cenário `d`; potência mínima (abaixo dela a rede atende); modo "só na ponta" com e sem tarifa; aviso de gerador que reduz a economia pela comparação sem gerador (e sem acusar o gerador que corta ultrapassagem); aviso de diesel sem preço; horas e partidas com valores fixados (no item 11b, 250 dias com ponta em 2026); nomes dos cenários; projeto antigo usa os padrões. |
+| `known-issues.test.ts` | Problemas confirmados na Etapa 1, escritos como o comportamento correto. Marcados `todo`: aparecem no resultado sem reprovar a suíte. Quem corrige o item do plano tira o `todo`, e o teste passa a ser obrigatório. Desde o item 11b não há `todo` aberto: o último, M3 (calendário da ANEEL), virou teste obrigatório. |
 | `regression.test.ts` | Números anuais de cada cenário contra `tests/snapshots/regression.json`. Qualquer mudança reprova; se for intencional, gerar de novo com `GZ_UPDATE_SNAPSHOT=1 pnpm test` e explicar cada número na entrega. |
 
 ## Cenários (seção 5 do prompt mestre)
@@ -55,7 +55,8 @@ Ainda sem teste: 10 (falha de equipamento: o motor não modela falhas).
 
 A ligação das telas de
 investimento ao fluxo único (A6, A7; a conta em si está em `cash-flow.test.ts`) é conferida na
-própria entrega de cada item. A ponta padrão de 4 h da tela (parte do M3) também. O C1 (consumo) saiu
+própria entrega de cada item. A ponta padrão de 3 h (item 11b) está em `calendar.test.ts`; a ponta com meia
+hora fica para a entrega 11b2. O C1 (consumo) saiu
 desta lista no item 6: os totais da tela foram para `lib/consumption.ts` e são testados em
 `consumption.test.ts`. O C6 (relatório) saiu no item 7: os números do relatório estão em `lib/report.ts`
 e são testados em `report.test.ts`. O C7 (projetos) saiu no item 8: salvar, abrir, exportar e importar
@@ -65,16 +66,16 @@ da página (`components/landing/landing-page.tsx`). O fluxo de energia e o paine
 revistos no item 10: as contas estão em `lib/energy-flow.ts` e `lib/insights.ts` e são testadas em
 `energy-flow.test.ts` e `insights.test.ts`; o desenho do diagrama é conferido na entrega.
 Ponta com meia hora (parte do M3) e demanda em 15 minutos (M9) dependem de mudar o passo da
-simulação e ficam para o item 11.
+simulação e ficam para as entregas 11b2 e 11f.
 
-Decisões em aberto registradas nos testes:
-- M3: o teste do calendário usa os feriados móveis ligados. Com o padrão atual (desligado), 17/02,
-  03/04 e 04/06 contam como dias úteis de ponta. Ligar por padrão ou não é decisão do item 11.
+Decisão do item 11b registrada nos testes: o calendário segue a REN ANEEL 1.000/2021 sempre, sem chave
+(17/02, 03/04 e 04/06 de 2026 fora da ponta; 16/02, segunda de Carnaval, com ponta).
 
 ## Evidência
 
-Cada entrega guarda a saída de `pnpm test`. Na versão do item 11a: 352 testes, 315 aprovados,
-36 pulados (não se aplicam ao cenário), 1 `todo` (M3, reprovando como esperado), 0 falhas. No item 10
+Cada entrega guarda a saída de `pnpm test`. Na versão do item 11b: 358 testes, 322 aprovados,
+36 pulados (não se aplicam ao cenário), 0 `todo`, 0 falhas. No item 11a eram 352 testes, 315 aprovados e
+1 `todo` (M3). No item 10
 eram 343 testes e 306 aprovados. No item 9
 eram 299 testes e 262 aprovados. No item 8
 eram 296 testes e 259 aprovados. No item 7
