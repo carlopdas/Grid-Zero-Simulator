@@ -117,7 +117,7 @@ export function KPICards({ results, batteryEnabled, generatorEnabled }: KPICards
         />
       ) : (
         <KPICard
-          title="Energia Curtailed"
+          title="Sobra cortada"
           value={`${daily(results.curtailedEnergy).toFixed(1)} kWh`}
           subtitle={`${results.curtailedPercent.toFixed(1)}% da geração${results.clippingLoss > 0 ? ` · corte do inversor ${daily(results.clippingLoss).toFixed(1)} kWh` : ''}`}
           icon={<AlertTriangle className="h-5 w-5" />}

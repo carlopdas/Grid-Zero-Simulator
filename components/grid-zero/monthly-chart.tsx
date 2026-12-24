@@ -45,20 +45,20 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
     const aggregate = results.months?.find((item) => item.month === index)
     if (aggregate) return {
       mes: month.substring(0, 3),
-      'Geracao Solar': Math.round(aggregate.generationOriginal),
+      'Geração Solar': Math.round(aggregate.generationOriginal),
       'Consumo': Math.round(aggregate.load),
-      'Importacao Rede': Math.round(aggregate.importPeak + aggregate.importOffPeak),
-      'Curtailed': Math.round(aggregate.curtailed),
+      'Importação Rede': Math.round(aggregate.importPeak + aggregate.importOffPeak),
+      'Sobra cortada': Math.round(aggregate.curtailed),
       'Descarga da Bateria': Math.round(aggregate.discharge),
     }
     const days = DAYS_IN_MONTH[index]
     const monthlyResults = runMonthlySimulation(monthlyInputs, index)
     return {
       mes: month.substring(0, 3),
-      'Geracao Solar': Math.round(monthlyResults.totalGenerated * days),
+      'Geração Solar': Math.round(monthlyResults.totalGenerated * days),
       'Consumo': Math.round((monthlyInputs.consumption.monthlyProfile[index] ?? monthlyInputs.consumption.dailyConsumption * days)),
-      'Importacao Rede': Math.round(monthlyResults.gridImport * days),
-      'Curtailed': Math.round(monthlyResults.curtailedEnergy * days),
+      'Importação Rede': Math.round(monthlyResults.gridImport * days),
+      'Sobra cortada': Math.round(monthlyResults.curtailedEnergy * days),
       'Descarga da Bateria': Math.round(monthlyResults.dischargedEnergy * days),
     }
   })
@@ -70,10 +70,10 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30">
             <Calendar className="h-4 w-4 text-green-600 dark:text-green-400" />
           </div>
-          Perfil Energetico Mensal
+          Perfil Energético Mensal
         </CardTitle>
         <CardDescription className="text-muted-foreground">
-          Projecao mensal baseada na simulacao diaria
+          Projeção mensal baseada na simulação diária
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -118,7 +118,7 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
               {/* Generation line */}
               <Line
                 type="monotone"
-                dataKey="Geracao Solar"
+                dataKey="Geração Solar"
                 stroke={COLORS.generation}
                 strokeWidth={3}
                 dot={{ fill: COLORS.generation, strokeWidth: 2 }}
@@ -127,7 +127,7 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
               {/* Import line */}
               <Line
                 type="monotone"
-                dataKey="Importacao Rede"
+                dataKey="Importação Rede"
                 stroke={COLORS.import}
                 strokeWidth={2}
                 strokeDasharray="5 5"
@@ -142,10 +142,10 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
                 dot={false}
               />
               
-              {/* Curtailed line */}
+              {/* Linha da sobra cortada */}
               <Line
                 type="monotone"
-                dataKey="Curtailed"
+                dataKey="Sobra cortada"
                 stroke={COLORS.curtailed}
                 strokeWidth={2}
                 dot={false}
@@ -157,9 +157,9 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
         {/* Annual Summary */}
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-secondary p-4 sm:grid-cols-5">
           <div className="text-center">
-            <p className="text-xs text-muted-foreground uppercase">Geracao Anual</p>
+            <p className="text-xs text-muted-foreground uppercase">Geração Anual</p>
             <p className="text-lg font-bold text-amber-500">
-              {(chartData.reduce((sum, d) => sum + d['Geracao Solar'], 0) / 1000).toFixed(1)} MWh
+              {(chartData.reduce((sum, d) => sum + d['Geração Solar'], 0) / 1000).toFixed(1)} MWh
             </p>
           </div>
           <div className="text-center">
@@ -169,9 +169,9 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
             </p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-muted-foreground uppercase">Importacao Anual</p>
+            <p className="text-xs text-muted-foreground uppercase">Importação Anual</p>
             <p className="text-lg font-bold text-slate-500">
-              {(chartData.reduce((sum, d) => sum + d['Importacao Rede'], 0) / 1000).toFixed(1)} MWh
+              {(chartData.reduce((sum, d) => sum + d['Importação Rede'], 0) / 1000).toFixed(1)} MWh
             </p>
           </div>
           <div className="text-center">
@@ -181,9 +181,9 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
             </p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-muted-foreground uppercase">Curtailed Anual</p>
+            <p className="text-xs text-muted-foreground uppercase">Sobra Cortada Anual</p>
             <p className="text-lg font-bold text-red-500">
-              {(chartData.reduce((sum, d) => sum + d['Curtailed'], 0) / 1000).toFixed(1)} MWh
+              {(chartData.reduce((sum, d) => sum + d['Sobra cortada'], 0) / 1000).toFixed(1)} MWh
             </p>
           </div>
         </div>

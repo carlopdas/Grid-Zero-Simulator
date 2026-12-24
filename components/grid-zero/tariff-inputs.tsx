@@ -97,7 +97,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
           />
         </div>
         <CardDescription className="text-muted-foreground">
-          Configure as tarifas para analise economica realista
+          Configure as tarifas para análise econômica realista
         </CardDescription>
       </CardHeader>
       
@@ -133,7 +133,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
           <div className="space-y-4 rounded-xl border-2 border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 p-4">
             <div className="flex items-center gap-2">
               <Receipt className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              <Label className="text-base font-semibold text-foreground">Fatura Atual (OBRIGATORIO)</Label>
+              <Label className="text-base font-semibold text-foreground">Fatura Atual (OBRIGATÓRIO)</Label>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Info className="h-4 w-4 text-muted-foreground cursor-help" />
@@ -161,7 +161,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             {!tariff.currentMonthlyBill && (
               <div className="flex items-center gap-2 rounded-lg bg-amber-100 dark:bg-amber-800/30 p-2 text-xs text-amber-800 dark:text-amber-200">
                 <AlertTriangle className="h-4 w-4" />
-                <span>Informe a fatura atual para calculos realistas de economia</span>
+                <span>Informe a fatura atual para cálculos realistas de economia</span>
               </div>
             )}
           </div>
@@ -171,7 +171,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             <Label className="text-base font-semibold text-foreground">Consumo por posto na fatura (opcional, para conferir a carga)</Label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="peakConsumption">Consumo Ponta (kWh/mes)</Label>
+                <Label htmlFor="peakConsumption">Consumo Ponta (kWh/mês)</Label>
                 <Input
                   id="peakConsumption"
                   type="number"
@@ -183,7 +183,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="offPeakConsumption">Consumo Fora Ponta (kWh/mes)</Label>
+                <Label htmlFor="offPeakConsumption">Consumo Fora Ponta (kWh/mês)</Label>
                 <Input
                   id="offPeakConsumption"
                   type="number"
@@ -196,7 +196,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Total informado: {((tariff.monthlyPeakConsumption || 0) + (tariff.monthlyOffPeakConsumption || 0)).toLocaleString()} kWh/mes
+              Total informado: {((tariff.monthlyPeakConsumption || 0) + (tariff.monthlyOffPeakConsumption || 0)).toLocaleString()} kWh/mês
             </p>
             {/* Item 11d: estes dois campos não entram na simulação; a tela compara com a carga simulada. */}
             <p className="text-xs text-muted-foreground">
@@ -214,7 +214,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
           <div className="space-y-4">
             <Label className="flex items-center gap-2 text-base font-semibold">
               <Clock className="h-4 w-4" />
-              Tarifas de Energia (OBRIGATORIO)
+              Tarifas de Energia (OBRIGATÓRIO)
             </Label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -334,10 +334,10 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
 
           {/* Peak Hours with half-hour support */}
           <div className="space-y-4">
-            <Label className="text-base font-semibold">Horario de Ponta</Label>
+            <Label className="text-base font-semibold">Horário de Ponta</Label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="peakStart">Inicio</Label>
+                <Label htmlFor="peakStart">Início</Label>
                 <select
                   id="peakStart"
                   value={tariff.peakHours.start}
@@ -472,7 +472,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
 
           {/* Summary */}
           <div className="rounded-xl bg-green-50 dark:bg-green-900/20 p-4">
-            <p className="mb-2 text-sm font-semibold text-foreground">Resumo Tarifario</p>
+            <p className="mb-2 text-sm font-semibold text-foreground">Resumo Tarifário</p>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div>
                 <span className="text-muted-foreground">Fatura Atual: </span>
@@ -495,13 +495,13 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
                 <span className="font-medium text-foreground">R$ {offPeakFinalRate.toFixed(5)}/kWh</span>
               </div>
               <div>
-                <span className="text-muted-foreground">Diferenca Ponta/FP: </span>
+                <span className="text-muted-foreground">Diferença Ponta/FP: </span>
                 <span className="font-bold text-amber-600 dark:text-amber-400">
                   R$ {((tariff.peakRate || 0) - (tariff.offPeakRate || 0)).toFixed(2)}/kWh
                 </span>
               </div>
               <div>
-                <span className="text-muted-foreground">Horario Ponta: </span>
+                <span className="text-muted-foreground">Horário Ponta: </span>
                 <span className="font-medium text-foreground">
                   {formatTime(tariff.peakHours.start)} - {formatTime(tariff.peakHours.end)}
                 </span>

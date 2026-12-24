@@ -214,7 +214,7 @@ export function ProjectManager({
           <DialogHeader>
             <DialogTitle>Salvar Projeto</DialogTitle>
             <DialogDescription>
-              Salve sua configuracao para editar posteriormente
+              Salve sua configuração para editar posteriormente
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

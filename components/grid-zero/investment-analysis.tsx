@@ -73,7 +73,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-100 dark:bg-purple-900/30">
             <Calculator className="h-4 w-4 text-purple-600 dark:text-purple-400" />
           </div>
-          Analise de Investimento
+          Análise de Investimento
         </CardTitle>
         <CardDescription className="text-muted-foreground">
           Calcule payback, TIR, VPL e ROI do seu sistema. Cenário: {scenarioName}
@@ -293,7 +293,7 @@ export function InvestmentAnalysis({ economic, battery, investment, onInvestment
             <div>
               <span className="text-muted-foreground">Viabilidade: </span>
               <span className={`font-bold ${npv >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                {npv >= 0 ? 'Viavel' : 'Inviavel'}
+                {npv >= 0 ? 'Viável' : 'Inviável'}
               </span>
             </div>
           </div>
