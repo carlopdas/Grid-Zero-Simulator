@@ -87,9 +87,10 @@ describe('gerador a diesel', () => {
   })
 
   // Item 11b: 250 dias úteis de ponta em 2026 (antes 253, com terça de Carnaval, Paixão e Corpus Christi).
-  test('energia evitada pelo gerador no cenário d: 42.693,517 kWh × R$ 2,75 ÷ 12 meses', () => {
+  // Item 11c: a curva do dia pelo sol gera bem menos às 18 h e nada às 19 h, e o gerador cobre essa parte da ponta.
+  test('energia evitada pelo gerador no cenário d: 44.878,816 kWh × R$ 2,75 ÷ 12 meses', () => {
     const e = runScenario('d').result.economic
-    assert.ok(Math.abs((e.generatorEnergySavings ?? 0) - 42693.517 * 2.75 / 12) < 0.01, `${e.generatorEnergySavings}`)
+    assert.ok(Math.abs((e.generatorEnergySavings ?? 0) - 44878.816 * 2.75 / 12) < 0.01, `${e.generatorEnergySavings}`)
   })
 
   test('com gerador, os cenários com sistema dizem que ele está incluído; "Sem sistema" não', () => {

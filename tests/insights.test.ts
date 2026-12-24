@@ -81,9 +81,10 @@ describe('observações automáticas', () => {
       assert.ok(!/potência de carga|mais FV/.test(base.insight!.suggestion), `${id}: ${base.insight!.suggestion}`)
       assert.equal(run(withBattery(inputs, { chargePower: inputs.battery.chargePower * 2 })).savings, base.savings, `${id}: potência de carga sem efeito`)
     }
-    // Autoconsumo com banco grande que enche todo dia útil: não diz que a sobra não enche.
+    // Autoconsumo com banco grande que enche todo dia útil: não diz que a sobra não enche. (Item 11c: com a curva do
+    // dia pelo sol, 1.000 kWh já passam de meio ciclo por dia útil; 1.500 kWh ficam em 0,40.)
     const full = makeInputs({ mode: 'pv-bess', kwp: 600, bess: true, pcs: 600 })
-    full.battery.capacity = 1000
+    full.battery.capacity = 1500
     const fullTip = run(full).insight
     assert.ok(fullTip, 'banco grande, menos de meio ciclo por dia útil')
     assert.match(fullTip!.value, /cheia em 100% dos dias úteis/)

@@ -240,7 +240,8 @@ describe('projetos salvos antes do item 5', () => {
     assert.equal(withDefaults(opened).tariff.gdType, 'GD2', 'abrir de novo não converte outra vez')
     const withInjection = (tariff: Project['tariff']) => simulateYear({ ...h, tariff: { ...tariff, gridMode: 'net-metering' } }, REFERENCE_YEAR, false).fioBCost ?? Number.NaN
     const fioB = withInjection(opened.tariff)
-    near(fioB, 82531.256 * 0.1 * 0.6, 0.01, 'GD II 2026: 60% do Fio B')
+    // 87.884,656 kWh compensados no cenário h (item 11c: com a curva do dia pelo sol; antes 82.531,256).
+    near(fioB, 87884.656 * 0.1 * 0.6, 0.01, 'GD II 2026: 60% do Fio B')
     near(withInjection(saved.tariff), fioB / 0.6, 0.01, 'sem a conversão seria GD III: 100%')
   })
 })

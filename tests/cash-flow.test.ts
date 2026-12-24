@@ -147,10 +147,13 @@ describe('fluxo de caixa único', () => {
 
   test('troca pelos ciclos: vida menor que a máxima, troca no ano em que a vida acumulada se completa e bateria nova depois', () => {
     const { inputs, result } = runScenario('b')
-    const battery = { ...inputs.battery, warrantedCycles: 600 }
-    const f = buildScenarioFinance({ scenarios: result.scenarios, battery, generation: inputs.generation, investment: INVESTMENT }).pvBess
+    // Ciclos garantidos escolhidos para a vida dar cerca de 5,35 anos com a descarga do cenário b (item 11c: a curva
+    // do dia mudou e a descarga junto; antes eram 600 ciclos fixos).
     const cycles = result.dischargedEnergy / 234
-    const life = 600 / cycles
+    const warranted = Math.round(5.35 * cycles)
+    const battery = { ...inputs.battery, warrantedCycles: warranted }
+    const f = buildScenarioFinance({ scenarios: result.scenarios, battery, generation: inputs.generation, investment: INVESTMENT }).pvBess
+    const life = warranted / cycles
     assert.ok(life > 5.3 && life < 5.4, `vida ${life}`)
     assert.equal(f.batteryLifeLimitedBy, 'cycles')
     // 5,35 / 10,7 / 16,05 / 21,4 anos acumulados: trocas no fim dos anos 6, 11, 17 e 22 (e não 6, 12, 18, 24).
@@ -159,7 +162,7 @@ describe('fluxo de caixa único', () => {
     const B = f.batterySavings
     const tariff = (t: number) => 1.05 ** (t - 1)
     const moduleRow = (t: number) => result.scenarios.pvOnly.annualSavings * 0.98 * 0.995 ** (t - 1) * tariff(t)
-    const loss = 30 / 600 * cycles / 100
+    const loss = 30 / warranted * cycles / 100
     near(f.rows[6].savings, moduleRow(6) + B * Math.max(0.7, 1 - loss * 5) * tariff(6), 1e-6, 'ano 6, bateria no fim')
     near(f.rows[7].savings, moduleRow(7) + B * tariff(7), 1e-6, 'ano 7, bateria nova')
   })

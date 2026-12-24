@@ -29,15 +29,20 @@ describe('validação de entradas', () => {
     inp.battery.dod = 80
     assert.ok(ids(validateInputs(inp)).includes('dod-soc-mismatch'))
   })
-  test('geração específica fora de 1.100 a 2.000 kWh/kWp/ano, pela geração dos 12 meses que o motor usa', () => {
+  test('geração específica fora de 1.100 a 2.000 kWh/kWp/ano, pela geração do ano que o motor usa', () => {
+    // Item 11c: a geração vem da conta única (irradiância × PR no modo calculado), não dos totais guardados.
     const inp = makeInputs()
-    const annual = inp.generation.monthlyGeneration.reduce((a, b) => a + b, 0)
-    inp.generation.monthlyGeneration = inp.generation.monthlyGeneration.map((m) => m * (inp.generation.installedPower * 500) / annual)
+    inp.generation.performanceRatio = 25
     assert.ok(ids(validateInputs(inp)).includes('specific-yield'))
-    // O total do ano desatualizado não dispara o aviso (estado inicial da tela até o item 10).
+    // Totais guardados desatualizados não disparam nem escondem o aviso.
     const stale = makeInputs()
     stale.generation.annualGeneration = 0
+    stale.generation.monthlyGeneration = Array(12).fill(0)
     assert.ok(!ids(validateInputs(stale)).includes('specific-yield'))
+    const hidden = makeInputs()
+    hidden.generation.performanceRatio = 25
+    hidden.generation.monthlyGeneration = makeInputs().generation.monthlyGeneration
+    assert.ok(ids(validateInputs(hidden)).includes('specific-yield'))
   })
   test('mês com consumo zero no modo kWh', () => {
     const inp = makeInputs()

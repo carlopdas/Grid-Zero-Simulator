@@ -1,7 +1,7 @@
 // Referência independente do motor (não importa nada de lib/ além de tipos).
 // Calendário ANEEL, fatura Verde A4 de demanda única e despacho horário de autoconsumo.
 import type { TariffConfig } from '../../lib/grid-zero-types'
-import { DAYS_IN_MONTH, IRRADIANCE, LOAD_SATURDAY, LOAD_WEEKDAY, PV_SHAPE } from './fixtures'
+import { DAYS_IN_MONTH, IRRADIANCE, LOAD_SATURDAY, LOAD_WEEKDAY } from './fixtures'
 
 // REN ANEEL 1000/2021: a ponta exclui sábados, domingos, terça de Carnaval, Sexta-feira da Paixão,
 // Corpus Christi e os feriados nacionais. 2026: Páscoa em 05/04.
@@ -25,10 +25,33 @@ export function refLoad(weekday: number): number[] {
   return weekday === 0 ? Array(24).fill(0) : weekday === 6 ? LOAD_SATURDAY.slice() : LOAD_WEEKDAY.slice()
 }
 
+// Curva do dia (item 11c): cos z de um dia claro em superfície horizontal, a 15° S, no dia 15 de cada mês, com a
+// declinação de Cooper e o meio-dia solar às 12 h. Aqui a integral de cada hora é numérica (3.600 passos), escrita à
+// parte da conta fechada de lib/generation.ts.
+export const REF_LATITUDE = -15
+export function refSolarShape(latitude: number, month: number): number[] {
+  const dayOfYear = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][month] + 15
+  const deg = Math.PI / 180
+  const decl = 23.45 * Math.sin(((284 + dayOfYear) * 360 / 365) * deg) * deg
+  const lat = latitude * deg
+  const steps = 3600
+  const out: number[] = []
+  for (let hour = 0; hour < 24; hour++) {
+    let sum = 0
+    for (let i = 0; i < steps; i++) {
+      const solarTime = hour + (i + 0.5) / steps
+      const cosZ = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos((solarTime - 12) * 15 * deg)
+      if (cosZ > 0) sum += cosZ
+    }
+    out.push(sum / steps)
+  }
+  return out
+}
 export function refGeneration(kwp: number, month: number): number[] {
   const daily = kwp * IRRADIANCE[month] * 0.8
-  const shapeSum = PV_SHAPE.reduce((a, b) => a + b, 0)
-  return PV_SHAPE.map((v) => (daily * v) / shapeSum)
+  const shape = refSolarShape(REF_LATITUDE, month)
+  const shapeSum = shape.reduce((a, b) => a + b, 0)
+  return shape.map((v) => (daily * v) / shapeSum)
 }
 
 // Lei 14.300/2022, art. 27: parcela da TUSD Fio B paga sobre a energia compensada (GD II).
