@@ -45,6 +45,7 @@ import {
 } from "@/lib/grid-zero-types"
 import { generateSyntheticProfile, simulateYear } from "@/lib/simulation-engine"
 import { batteryLife, resolveInvestment } from "@/lib/finance"
+import { referenceYearOf } from "@/lib/calendar"
 import { batteryBankKwh } from "@/lib/energy-flow"
 import { 
   Zap, 
@@ -400,6 +401,7 @@ export function GridZeroDashboard() {
               <GenerationInputs 
                 generation={generation} 
                 onChange={setGeneration} 
+                referenceYear={referenceYearOf(tariff)}
               />
               </TabErrorBoundary>
             </motion.div>
