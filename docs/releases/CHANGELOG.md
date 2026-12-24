@@ -1,5 +1,31 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13d do plano: dados no navegador, aviso do Analytics e auditoria das dependências (24/12/2026)
+
+Quarta parte do item 13 (achado B3). O motor e as contas não mudam.
+
+- Onde os projetos ficam: a descrição da janela Salvar Projeto diz que o projeto fica salvo só neste navegador, sem
+  criptografia e sem senha, que os dados dos projetos não vão para nenhum servidor e que Exportar guarda em outro lugar.
+- Apagar os dados deste navegador: nova opção no menu Abrir, com confirmação. Apaga os projetos salvos, as baterias da
+  biblioteca e as escolhas de visualização dos gráficos e da tabela (as chaves `grid-zero-projects` e as que começam
+  com `gridzero:`); o tema claro ou escuro fica. O aviso conta os projetos na hora em que abre (outra aba pode ter
+  salvo depois), diz que não dá para desfazer e que o projeto aberto na tela continua até a página fechar. Ao fechar o
+  aviso, o foco volta ao botão Abrir. Se o navegador não deixar apagar, a tela avisa. Antes só dava para excluir um
+  projeto por vez.
+- Vercel Web Analytics: o rodapé da página inicial diz que o site conta visitas com ele, o que ele registra (página,
+  origem da visita, localização aproximada, sistema, navegador e tipo de aparelho), que é anônimo e sem cookies de
+  terceiros e que os dados dos projetos não entram na contagem, conforme a página de privacidade do Vercel Web
+  Analytics. O rodapé do simulador traz esse texto e o de onde os projetos ficam, para quem abre o simulador direto.
+  O Analytics está ligado no projeto da Vercel e segue só na versão compilada, sem eventos próprios.
+- Dependências: auditoria com `pnpm audit` em `docs/quality/auditoria-dependencias.md`. Dos 43 alertas que o
+  `pnpm audit` vê, 4 chegam à página (papaparse, zod e dois do lodash do recharts), e todos dependem de um arquivo
+  escolhido pelo próprio usuário ou de funções que o simulador não chama. O exceljs da página é um arquivo pronto com
+  68 pacotes dentro, que o `pnpm audit` não vê; o relatório diz quais foram conferidos. Nenhuma dependência mudou: as
+  correções pedem refazer o `pnpm-lock.yaml`, e as do postcss que o next traz pedem ainda forçar a versão.
+- De passagem: o aviso de projeto excluído ganhou acento ("excluído"), e o botão de excluir de cada projeto ganhou nome
+  para leitor de tela.
+- Números: nenhum dos 266 valores da regressão mudou.
+
 ## Item 13c do plano: telas de retorno sem números falsos sem tarifa ou sem investimento (24/12/2026)
 
 Terceira parte do item 13 (achado B4, estado inicial). O motor e a economia não mudam; muda o que as telas mostram
