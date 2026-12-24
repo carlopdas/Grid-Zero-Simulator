@@ -1,5 +1,24 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13b do plano: menos simulações do ano por mudança (24/12/2026)
+
+Segunda parte do item 13 (achado B1). Os números não mudam; muda quantas vezes o ano é simulado.
+
+- A cada mudança na tela, o simulador rodava a simulação principal e mais uma para cada cenário de comparação
+  (sem sistema, só FV e FV + bateria), e uma delas era igual à principal. Agora o cenário com o mesmo modo da
+  simulação principal reaproveita o resultado dela (também no estado inicial da tela, modo com bateria e a bateria
+  desligada): em todo caso, uma simulação do ano a menos por mudança, de 3 a 5 para 2 a 4. Medido numa máquina de
+  teste (média de 8 rodadas): só FV de 47 para 37 ms, FV + bateria de 57 para 49 ms, FV + bateria + gerador de 92
+  para 76 ms.
+- Gráfico mensal: quando a simulação ainda não tinha trazido os meses (antes da primeira), ele simulava o ano
+  inteiro, com os cenários, para cada mês que faltava (até 48 simulações do ano por desenho) e ainda multiplicava o
+  total do mês pelos dias (a geração saía cerca de 30 vezes maior). Agora usa os meses da simulação da tela e, sem
+  eles, simula o ano uma vez, sem os cenários, com os totais do mês como vêm, e a aba passa a ele as entradas que a
+  tela já guarda (antes, um objeto novo a cada desenho). A função `runMonthlySimulation`, que só ele usava, saiu de `lib/simulation-engine.ts`.
+- Fica para depois: a simulação continua na mesma linha de execução da tela (sem Web Worker), e o botão Simular
+  continua ao lado da simulação automática.
+- Números: nenhum dos 266 valores da regressão mudou, e os cenários saem iguais aos simulados à parte em 20 casos.
+
 ## Item 13a do plano: textos com acento e em português, abas no celular (24/12/2026)
 
 Primeira parte do item 13 (achado B2). Só textos e nomes na tela; o motor não mudou.
