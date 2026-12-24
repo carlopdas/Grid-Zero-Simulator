@@ -1,6 +1,6 @@
 import type { BatteryConfig, SimulationInputs, SimulationResults, TariffConfig } from './grid-zero-types'
 import { fmtBRL, fmtNum } from './format'
-import { batteryUsableKwh } from './finance'
+import { batteryUsableKwh, effectiveMinSoc } from './finance'
 import { resolveGenerator } from './generator'
 
 export type InsightSeverity = 'critical' | 'attention' | 'info'
@@ -115,7 +115,7 @@ export function buildInsights(
     const capacity = batteryUsableKwh(battery)
     const quantity = Math.max(1, battery.quantity ?? 1)
     const maxDischarge = Math.max(0, battery.dischargePower * quantity)
-    const minSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+    const minSoc = effectiveMinSoc(battery)
     if (businessDays.length > 0 && capacity > 0) {
       let discharged = 0
       let daysFull = 0 // dias úteis em que a bateria chega ao SOC máximo
@@ -232,8 +232,11 @@ export function buildTechnicalNotes(inputs: Pick<SimulationInputs, 'tariff' | 'b
   }
   if (battery.enabled && analysisMode === 'pv-bess') {
     const strategy = effectiveStrategy(battery, tariff)
+    // Opção do item 11e: guardar o sol para a ponta (sem compra da rede).
     const text = strategy === 'self'
-      ? 'Carrega só com a sobra solar e descarrega para a carga a qualquer hora, entre o SOC mínimo e o máximo.'
+      ? battery.solarForPeak && tariff.enabled
+        ? 'Carrega só com a sobra solar. Nos dias com ponta, guarda essa energia e só descarrega na ponta; nos dias sem ponta, descarrega para a carga a qualquer hora.'
+        : 'Carrega só com a sobra solar e descarrega para a carga a qualquer hora, entre o SOC mínimo e o máximo.'
       : strategy === 'auto_optimization'
         ? 'Carrega com a sobra solar até o SOC máximo e pela rede, na janela de carga, até o SOC alvo do início da ponta; descarrega só no horário de ponta.'
         : 'Carrega só pela rede, na janela de carga, e descarrega só no horário de ponta.'

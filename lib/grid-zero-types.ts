@@ -124,7 +124,7 @@ export interface BatteryConfig {
   quantity: number
   // Arbitrage settings
   arbitrageEnabled: boolean
-  arbitrageMinSoc: number // Min SOC reserved for emergencies - NEVER discharge below this
+  arbitrageMinSoc: number // reserva de emergência (%): com a arbitragem ligada, a bateria não descarrega abaixo dela (item 11e)
   arbitrageStrategy: BatteryStrategy // New: clearer strategy selection
   arbitrageDailyLimit: number // 0 = no limit, max kWh to buy from grid per day
   // Configurable charge/discharge windows
@@ -144,6 +144,8 @@ export interface BatteryConfig {
   endOfLifeCapacity?: number
   replacementMode?: 'cycles' | 'fixed'
   allowChargeOutsideWindow?: boolean
+  // Item 11e, desligada por padrão: sem compra da rede, nos dias com ponta a bateria só descarrega na ponta (M2).
+  solarForPeak?: boolean
 }
 
 // Regra de acionamento do gerador (item 3 do plano): só no horário de ponta, ou em qualquer hora em que falte energia.

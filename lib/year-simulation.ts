@@ -3,7 +3,7 @@ import { buildYear, getDayBaseLoad, referenceYearOf } from './calendar'
 import { computeBill } from './bill'
 import { validateInputs } from './validation'
 import { generatorDispatch, generatorFuelLiters, resolveGenerator } from './generator'
-import { batteryUsableKwh } from './finance'
+import { batteryUsableKwh, effectiveMinSoc } from './finance'
 import { batteryBankKwh } from './energy-flow'
 import { dayGeneration, resolveGeneration } from './generation'
 
@@ -25,13 +25,16 @@ const zeroEconomic = (): EconomicResults => ({ dailyGeneration: 0, dailySolarDir
 // A origem da energia guardada (solar ou rede) passa de um dia para o outro (startSplit / endSolarKwh, endGridKwh).
 // A recarga pela rede é distribuída pelas horas da janela de carga que faltam até o início da PRÓXIMA ponta,
 // contando os dias seguintes (windowHoursAfterToday); assim o sol do fim de semana entra antes da rede.
-// Ainda não usa a previsão de sol do próprio dia para reduzir a compra (fica para o item 11, M1).
+// Ainda não usa a previsão de sol do próprio dia para reduzir a compra (M1). Uma opção para isso foi feita no item 11e
+// e reprovada três vezes na revisão independente: em parte dos casos encarecia a fatura. Fica como limitação.
+// Opção do item 11e, desligada por padrão: solarForPeak (M2), sem compra da rede, guarda o sol para a ponta: nos dias
+// com ponta, a bateria só descarrega na ponta.
 export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], startSoc: number, startSplit?: { solar: number; grid: number }, windowHoursAfterToday = 0): DayResultWithSplit {
   const { battery, tariff, generator, analysisMode } = inputs
   const quantity = Math.max(1, battery.quantity ?? 1)
   const capacity = Math.max(0, battery.capacity * quantity)
   const eta = Math.sqrt(clamp((battery.efficiency ?? 90) / 100, 0.0001, 1))
-  const minSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const minSoc = effectiveMinSoc(battery)
   const maxSoc = battery.maxSoc ?? 100
   // Gerador (item 3): regra de acionamento e potência mínima em lib/generator.ts. "Sem sistema" (load-only)
   // é a referência sem nenhum equipamento, então o gerador fica desligado nesse modo.
@@ -51,6 +54,8 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   let gridStorage = splitTotal > 0 ? startCell * Math.max(0, startSplit!.grid) / splitTotal : gridCharging ? startCell : 0
   const startSolarKwh = solarStorage
   const peakOnlyDischarge = gridCharging
+  // M2 (item 11e): sem compra da rede, guarda o sol para a ponta nos dias que têm ponta.
+  const holdSolarForPeak = Boolean(battery.solarForPeak) && tariff.enabled && !gridCharging && solarCharging
   // Sobra solar depois da bateria (item 5): em Grid Zero é cortada; com injeção vai para a rede e vira crédito.
   const injection = tariff.gridMode === 'net-metering'
   const firstPeakHour = Array.from({ length: 24 }, (_, h) => h).find(h => tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end))
@@ -80,7 +85,7 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
       soc += chargeSolar * eta / capacity * 100
       solarExcess -= chargeSolar
     }
-    const shouldDischarge = !peakOnlyDischarge || isPeakHour
+    const shouldDischarge = holdSolarForPeak ? firstPeakHour === undefined || isPeakHour : !peakOnlyDischarge || isPeakHour
     const availableCellEnergy = solarStorage + gridStorage
     if (bessActive && remaining > 0 && shouldDischarge && soc > minSoc) {
       discharge = Math.min(remaining, maxDischargePower, capacity * (soc - minSoc) / 100 * eta, availableCellEnergy * eta)
@@ -130,7 +135,7 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
 
 export function solveStableStart(inputs: SimulationInputs, day: DayInfo, load24: number[], gen24: number[], windowHoursAfterToday = 0): { soc: number; iterations: number; stable: boolean; split?: { solar: number; grid: number } } {
   const { battery } = inputs
-  const minimum = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const minimum = effectiveMinSoc(battery)
   const maximum = battery.maxSoc ?? 100
   if (battery.socMode === 'manual') return { soc: clamp(battery.initialSoc, minimum, maximum), iterations: 0, stable: true }
   let soc = minimum

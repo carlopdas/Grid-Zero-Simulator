@@ -97,6 +97,7 @@ const fileSchema = z.object({
     targetSocAtPeakStart: optNum, costPerKwh: optNum, socMode: z.enum(['auto', 'manual']).optional(), catalogId: z.string().nullable().optional(),
     cRate: optNum, warrantyYears: optNum, warrantedCycles: optNum, endOfLifeCapacity: optNum,
     replacementMode: z.enum(['cycles', 'fixed']).optional(), allowChargeOutsideWindow: optBool,
+    solarForPeak: optBool,
   }).passthrough().optional(),
   generator: z.object({
     enabled: optBool, nominalPower: optNum, dispatchMode: z.enum(['peak', 'any_deficit']).optional(),

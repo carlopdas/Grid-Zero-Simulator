@@ -54,9 +54,18 @@ export function resolveInvestment(investment: Partial<InvestmentConfig> | undefi
 // Quantidade como no despacho do motor (year-simulation.ts): pelo menos 1 unidade.
 const bankKwh = (battery: BatteryConfig) => Math.max(0, battery.capacity * Math.max(1, battery.quantity ?? 1))
 
+/**
+ * SOC mínimo efetivo (%): o maior entre o SOC mínimo, 100 − DoD e a reserva da arbitragem. A reserva fica na seção de
+ * arbitragem da aba Bateria e só vale com a arbitragem ligada (item 11e); antes valia escondida, com a arbitragem
+ * desligada.
+ */
+export function effectiveMinSoc(battery: Pick<BatteryConfig, 'minSoc' | 'dod' | 'arbitrageEnabled' | 'arbitrageMinSoc'>): number {
+  return Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageEnabled ? battery.arbitrageMinSoc ?? 0 : 0)
+}
+
 /** Capacidade útil (kWh): entre o SOC máximo e o mínimo efetivo que o motor usa (mínimo, 100 − DoD e reserva da arbitragem). */
 export function batteryUsableKwh(battery: BatteryConfig): number {
-  const minimum = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const minimum = effectiveMinSoc(battery)
   return bankKwh(battery) * Math.max(0, (battery.maxSoc - minimum) / 100)
 }
 

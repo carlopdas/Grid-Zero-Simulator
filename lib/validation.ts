@@ -2,14 +2,14 @@ import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types
 import { resolveGenerator } from './generator'
 import { impliedFactorText, impliedMonthlyFactors } from './consumption'
 import { fmtNum } from './format'
-import { FINANCE_DEFAULTS } from './finance'
+import { effectiveMinSoc, FINANCE_DEFAULTS } from './finance'
 import { resolveGeneration } from './generation'
 import { referenceYearOf } from './calendar'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
   const { battery, generation, consumption, tariff } = inputs
-  const minimum = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const minimum = effectiveMinSoc(battery)
   const add = (id: string, tab: SimWarning['tab'], message: string, severity: SimWarning['severity'] = 'warning', field?: string) => warnings.push({ id, tab, message, severity, ...(field ? { field } : {}) })
   // Avisos da bateria só quando ela entra na simulação, e cada um só quando o campo é usado (item 11): antes, o estado
   // inicial, com a bateria desligada, já mostrava "A reserva está abaixo do SOC mínimo efetivo".
