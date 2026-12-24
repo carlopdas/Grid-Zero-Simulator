@@ -65,7 +65,7 @@ Na divisão da economia por parcela, o gerador tem duas: a energia da rede que e
 diesel (`generatorFuelCostMonthly`, em R$/mês, que entra subtraindo; o resultado anual tem `generatorFuelCost`,
 em R$/ano). As parcelas somam a economia mensal, também quando a trava atua:
 o corte da trava cai na proporção sobre as parcelas de energia, inclusive a energia evitada pelo gerador.
-A redução de demanda que o gerador causa entra na parcela "Peak Shaving", que é a da demanda do sistema
+A redução de demanda que o gerador causa entra na parcela "Redução de demanda" (peak shaving), que é a da demanda do sistema
 inteiro.
 
 ## Avisos

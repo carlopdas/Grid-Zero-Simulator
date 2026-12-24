@@ -1,5 +1,24 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13a do plano: textos com acento e em português, abas no celular (24/12/2026)
+
+Primeira parte do item 13 (achado B2). Só textos e nomes na tela; o motor não mudou.
+
+- Acentos em cerca de 60 linhas das abas Bateria, Tarifas, Econômico, Resultados (perfil mensal), Investimento,
+  Projetos, no "Modo de Análise" da aba Consumo e no cabeçalho e rodapé: por exemplo "Simulação", "Econômico",
+  "Relatório", "Estratégia de Operação da Bateria", "Otimização Automática", "Fatura Atual (OBRIGATÓRIO)",
+  "Horário de Ponta", "kWh/mês", "Viável", "Lucro Líquido da Arbitragem", "Perfil Energético Mensal".
+- Termos em inglês: "Curtailment" e "Curtailed" viraram "Sobra cortada" (o nome que o fluxo de energia já usava),
+  no gráfico do dia, no perfil mensal, no comparativo, no cartão de indicadores, na tabela da Simulação e na
+  planilha do dia ("Sobra cortada (kWh)") e na descrição do comparativo. "Peak Shaving" virou "Redução de demanda"
+  (também na fórmula do detalhamento) e "Beneficio" ganhou acento. No cartão "Controle Operacional", que hoje não
+  aparece em nenhuma tela (`control-inputs.tsx` segue sem uso), "Window Clipping" virou "Limite do inversor"; a dica da potência do inversor diz que 0 usa o limite percentual do projeto (100% por padrão).
+  A nota técnica do inversor e o aviso de campo inválido ao abrir um projeto falam em "limite do inversor".
+- Abas no celular: o nome de cada aba fica escondido só na tela (classe `sr-only`), e o leitor de tela continua
+  lendo. Antes ficava fora até para o leitor. A aba Econômico ganhou um ícone próprio (antes era o mesmo de Tarifas).
+- "Analise os resultados", na página inicial, ficou como está: é o verbo, sem acento.
+- Números: nenhum dos 266 valores da regressão mudou.
+
 ## Item 12 do plano: chaves das séries no Perfil energético diário (24/12/2026)
 
 Melhoria só de tela; o motor não mudou. Vale no gráfico da aba Resultados e no modo Gráfico da aba Simulação.
