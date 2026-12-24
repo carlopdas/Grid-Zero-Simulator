@@ -2,7 +2,7 @@
 // Funções puras, para os testes conferirem o que a tela mostra em cada estado, sem navegador.
 import type { AnalysisMode, BatteryConfig, GenerationData, InvestmentConfig, ScenarioResult } from './grid-zero-types'
 import { batteryBankCost, buildScenarioFinance, financeForMode, resolveInvestment, type CashFlowResult } from './finance'
-import { fmtBRL, fmtNum } from './format'
+import { fmtBRL, fmtFixed, fmtNum } from './format'
 
 /** Por que payback, TIR, VPL e ROI de um fluxo não valem. */
 export type FinanceGap = 'no-system' | 'no-tariff' | 'no-investment' | 'battery-takes-investment'
@@ -91,7 +91,7 @@ export function investmentView(input: {
   }
   const gaps = financeGaps(ctx)
   const short = gaps.length ? GAP_SHORT[gaps[0]] : null
-  const years = (value: number | null) => short ?? (value === null ? 'Não se paga' : `${value.toFixed(1)} anos`)
+  const years = (value: number | null) => short ?? (value === null ? 'Não se paga' : `${fmtFixed(value, 1)} anos`)
   const npv = finance.npv
   const tone: Tone = short !== null ? 'muted' : npv >= 0 ? 'positive' : 'negative'
   const money = (value: number) => `R$ ${value.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
@@ -99,11 +99,11 @@ export function investmentView(input: {
     gaps,
     payback: years(finance.paybackYear),
     discountedPayback: years(finance.discountedPaybackYear),
-    irr: short === null && finance.irr !== null ? `${(finance.irr * 100).toFixed(1)}%` : '—',
-    npv: short === null && Number.isFinite(npv) ? `R$ ${npv >= 0 ? '' : '-'}${Math.abs(npv / 1000).toFixed(0)}k` : '—',
+    irr: short === null && finance.irr !== null ? `${fmtFixed((finance.irr * 100), 1)}%` : '—',
+    npv: short === null && Number.isFinite(npv) ? `R$ ${npv >= 0 ? '' : '-'}${fmtFixed(Math.abs(npv / 1000), 0)}k` : '—',
     npvTone: tone,
-    roi: short === null && finance.roi !== null ? `${finance.roi.toFixed(0)}%` : '—',
-    profitabilityIndex: short === null && finance.profitabilityIndex !== null ? `${finance.profitabilityIndex.toFixed(2)}x` : '—',
+    roi: short === null && finance.roi !== null ? `${fmtFixed(finance.roi, 0)}%` : '—',
+    profitabilityIndex: short === null && finance.profitabilityIndex !== null ? `${fmtFixed(finance.profitabilityIndex, 2)}x` : '—',
     viability: short ?? (npv >= 0 ? 'Viável' : 'Inviável'),
     annualSavings: input.tariffEnabled ? money(input.annualSavings) : '—',
     totalSavings: input.tariffEnabled ? money(finance.totalSavings) : '—',
