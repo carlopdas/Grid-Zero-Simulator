@@ -1,5 +1,43 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13c do plano: telas de retorno sem números falsos sem tarifa ou sem investimento (24/12/2026)
+
+Terceira parte do item 13 (achado B4, estado inicial). O motor e a economia não mudam; muda o que as telas mostram
+quando falta a tarifa, o investimento ou o sistema.
+
+- Payback sem investimento: com o investimento total em zero (o valor ao abrir a tela), o payback saía 0,0 ano com
+  economia e 1,0 ano sem economia. Agora o fluxo de caixa não dá payback sem investimento (`paybackYear` nulo).
+- O que as duas telas de retorno mostram saiu para `lib/finance-display.ts`, em funções que os componentes chamam com
+  as próprias props e que os testes conferem estado por estado, com as mesmas props que o painel passa. Quatro faltas, nesta ordem: modo Apenas Carga ("Sem sistema"), tarifa desligada ("Sem tarifa"),
+  investimento total em zero ("Sem investimento") e, no Só FV com a bateria ligada, total que não passa do custo do
+  banco de baterias ("Sem investimento", com uma frase própria que mostra os dois valores).
+- Análise de Investimento: com uma falta, os dois paybacks e a viabilidade mostram o texto da falta; TIR, VPL, ROI e
+  índice de lucratividade mostram "—"; uma frase abaixo dos cartões diz o que falta. Antes, na tela inicial, ela
+  mostrava payback de 1,0 ano, VPL R$ 0k e "Viável". Sem tarifa, a economia do ano e a total mostram "—" e somem a
+  tabela ano a ano e o gráfico do fluxo acumulado (com investimento, o gráfico desenhava só os custos e terminava em
+  VPL negativo). No modo Apenas Carga só a falta de sistema aparece, com a frase de onde fica o Modo de Análise.
+- Três cenários: sem tarifa, a fatura e a economia mensais mostram "—" em vez de R$ 0,00. Payback mostra o texto da
+  falta; TIR e VPL, "—". "Melhor VPL" só aparece quando dois ou mais cenários têm tarifa e investimento e um deles
+  tem o maior VPL sozinho (antes os dois ganhavam o selo ao abrir a tela e quando empatavam, com a bateria
+  desligada). Na aba Resultados, uma frase diz o que falta; na aba Econômico, a Análise Econômica acima explica a
+  tarifa e a Análise de Investimento abaixo, o investimento, e a frase do banco de baterias continua quando a Análise
+  de Investimento mostra o FV + bateria.
+  A frase sobre quanto a bateria acrescenta só aparece com tarifa.
+- Aba Simulação e Excel do dia: sem tarifa, a tabela e a planilha não mostram as colunas de tarifa e custo (antes o
+  custo saía da tarifa de exemplo, R$ 19,61 no dia 1), o resumo mensal não traz fatura nem economia, e a aba
+  Entradas diz que a tarifa está desligada. A descrição da aba diz o mesmo. A aba Econômico sem tarifa diz "Tarifa
+  desligada", com a mesma frase das outras telas.
+- Tarifa desligada ao abrir: ficou como estava. Os valores de tarifa que vêm prontos são de exemplo, e com a tarifa
+  ligada de saída um projeto novo calcularia economia com eles sem ninguém digitar a tarifa do cliente. Com as
+  telas dizendo "Sem tarifa", a tarifa desligada deixa de passar por resultado.
+- Aviso falso de geração específica ao abrir: já não aparece desde o item 11c; o teste novo confere.
+- Achado de passagem, para depois: `toFixed` com casas decimais aparece 92 vezes em 9 arquivos de
+  `components/grid-zero` e 3 vezes em `lib/finance-display.ts` (contagem com grep), e mostra ponto decimal, como
+  "6.0 anos" no payback e "12.6%" na TIR; os Três cenários já usam vírgula.
+- Fica como estava, com decisão pendente: o Só FV com a bateria ligada usa o investimento total menos o banco de
+  baterias, também no modo Somente Fotovoltaico.
+- Números: nenhum dos 266 valores da regressão mudou (ela confere o motor, não o fluxo de caixa).
+
 ## Item 13b do plano: menos simulações do ano por mudança (24/12/2026)
 
 Segunda parte do item 13 (achado B1). Os números não mudam; muda quantas vezes o ano é simulado.

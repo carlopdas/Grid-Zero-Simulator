@@ -59,7 +59,9 @@ como a economia é corrigida pelo reajuste da tarifa: o fluxo inteiro fica em va
 
 Fluxo do ano = economia − manutenção − trocas + valor residual. O ano 0 é o investimento, com sinal
 negativo. VPL, TIR, payback simples e payback descontado saem dessa série; o payback é interpolado dentro
-do ano em que o acumulado cruza zero. A TIR aparece quando a conta acha uma raiz entre −99% e 1.000% ao
+do ano em que o acumulado cruza zero. Sem investimento (ano 0 igual a zero) não há payback (item 13c). O que as
+telas mostram quando falta tarifa, investimento ou sistema sai de `lib/finance-display.ts`: "Sem tarifa",
+"Sem investimento" ou "Sem sistema" no lugar dos números, e uma frase que diz o que falta. A TIR aparece quando a conta acha uma raiz entre −99% e 1.000% ao
 ano e ela converge (fluxos com mais de uma raiz podem ficar sem TIR). Num projeto que
 perde dinheiro todo ano e só tem o valor residual positivo no fim, ela existe e é muito negativa.
 
