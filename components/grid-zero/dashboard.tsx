@@ -44,7 +44,7 @@ import {
   InvestmentConfig,
 } from "@/lib/grid-zero-types"
 import { generateSyntheticProfile, simulateYear } from "@/lib/simulation-engine"
-import { batteryLife, resolveInvestment } from "@/lib/finance"
+import { batteryLife, effectiveMinSoc, resolveInvestment } from "@/lib/finance"
 import { referenceYearOf } from "@/lib/calendar"
 import { batteryBankKwh } from "@/lib/energy-flow"
 import { 
@@ -481,7 +481,7 @@ export function GridZeroDashboard() {
                 {battery.enabled && analysisMode === 'pv-bess' && (
                   <BatteryChart 
                     data={selectedDay?.hourlyData ?? results.hourlyData} 
-                    minSoc={Math.max(battery.minSoc, 100 - battery.dod, battery.arbitrageMinSoc)} 
+                    minSoc={effectiveMinSoc(battery)} 
                   />
                 )}
               </div>

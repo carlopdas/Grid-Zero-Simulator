@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BatteryCatalogEntry, BatteryConfig, BatterySpec } from "@/lib/grid-zero-types"
-import type { BatteryLife } from "@/lib/finance"
+import { effectiveMinSoc, type BatteryLife } from "@/lib/finance"
 import { fmtNum } from "@/lib/format"
 import { Battery, Upload, FileText, AlertCircle, Check, Zap, TrendingUp, RotateCcw, ChevronsUpDown, CheckIcon, Link2 } from "lucide-react"
 import { BATTERY_CATALOG, readCustomBatteries, saveCustomBattery } from "@/lib/battery-catalog"
@@ -34,7 +34,7 @@ interface BatteryInputsProps {
 export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, life, peakHours }: BatteryInputsProps) {
   const hourText = (hour: number) => Number.isInteger(hour) ? `${hour}h` : `${Math.floor(hour)}h${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
   const peakText = peakHours ? `${hourText(peakHours.start)} às ${hourText(peakHours.end)}` : 'horário da ponta'
-  const minimumEffectiveSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
+  const minimumEffectiveSoc = effectiveMinSoc(battery)
   // Pelo menos 1 unidade, como o motor (item 11).
   const totalCapacity = battery.capacity * Math.max(1, battery.quantity ?? 1)
   const usefulEnergy = totalCapacity * Math.max(0, (battery.maxSoc - minimumEffectiveSoc) / 100)
@@ -459,6 +459,17 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
             <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {life && usefulEnergy > 0 ? fmtNum(life.cyclesPerYear, 1) : '—'} · perda: {life && usefulEnergy > 0 ? fmtNum(life.lossPercentPerYear, 2) : '—'}%/ano · vida: {life ? `${fmtNum(life.lifeYears, 1)} anos (${life.limitedBy === 'cycles' ? 'pelos ciclos garantidos' : life.limitedBy === 'fixed' ? 'intervalo fixo, na aba Econômico' : 'pela vida máxima, na aba Econômico'})` : '—'}. Os anos de troca e o valor residual estão na análise de investimento.</div>
           </section>
 
+          {/* Item 11e (M2): sem compra da rede, a bateria pode guardar o sol para a ponta. Desligado por padrão. */}
+          {!(battery.arbitrageEnabled && (battery.arbitrageStrategy || 'auto_optimization') !== 'solar_only') && (
+            <div className="flex items-start justify-between gap-3 rounded-xl border border-border p-4">
+              <div className="space-y-1">
+                <Label htmlFor="solarForPeak" className="text-sm font-medium">Guardar o sol para a ponta</Label>
+                <p className="text-xs text-muted-foreground">Nos dias com ponta ({peakText}), a bateria guarda a sobra solar e só descarrega na ponta. Nos dias sem ponta, descarrega sempre que a carga precisa. Sem tarifa ligada não há ponta, e a opção não muda nada. Compare com a opção desligada: em parte dos casos a fatura sobe, porque a bateria deixa de atender a noite e a manhã dos dias com ponta, porque o gerador cobre fora da ponta o que ela guarda, ou porque ela fica cheia e corta sol.</p>
+              </div>
+              <Switch id="solarForPeak" checked={battery.solarForPeak ?? false} onCheckedChange={(checked) => onChange({ ...battery, solarForPeak: checked })} />
+            </div>
+          )}
+
           {/* Arbitrage Section */}
           <div className="space-y-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-900/20 p-4">
             <div className="flex items-center justify-between">
@@ -538,7 +549,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     placeholder="10"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Reserva de emergencia - bateria NUNCA descarrega abaixo deste nivel
+                    Reserva de emergência: com a arbitragem ligada, a bateria não descarrega abaixo deste nível.
                   </p>
                 </div>
                 
