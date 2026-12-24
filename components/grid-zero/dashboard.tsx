@@ -29,7 +29,10 @@ import { ScenarioComparison } from "./scenario-comparison"
 import { ReportGenerator } from "./report-generator"
 import { ThemeToggle } from "./theme-toggle"
 import { ProjectManager } from "./project-manager"
-import { Project } from "@/lib/project-storage"
+import { TabErrorBoundary } from "./tab-error-boundary"
+import { Project, DEFAULT_INVESTMENT } from "@/lib/project-storage"
+import { defaultBattery, defaultConsumption, defaultGeneration, defaultGenerator, defaultTariff } from "@/lib/defaults"
+import { toast } from "sonner"
 import { 
   ConsumptionProfile, 
   GenerationData, 
@@ -38,11 +41,9 @@ import {
   TariffConfig,
   SimulationResults,
   AnalysisMode,
-  IrradianceData,
   InvestmentConfig,
-  DEFAULT_MONTHLY_IRRADIANCE
 } from "@/lib/grid-zero-types"
-import { DAYS_IN_MONTH, generateSyntheticProfile, generateSolarFromIrradiance, simulateYear } from "@/lib/simulation-engine"
+import { generateSyntheticProfile, simulateYear } from "@/lib/simulation-engine"
 import { batteryLife, resolveInvestment } from "@/lib/finance"
 import { 
   Zap, 
@@ -58,99 +59,7 @@ import {
   ChevronDown
 } from "lucide-react"
 
-const defaultIrradiance: IrradianceData = {
-  mode: 'monthly',
-  annualAverage: DEFAULT_MONTHLY_IRRADIANCE.reduce((a, b) => a + b, 0) / 12,
-  monthlyValues: [...DEFAULT_MONTHLY_IRRADIANCE]
-}
-
-const defaultConsumption: ConsumptionProfile = {
-  mode: 'daily',
-  type: 'comercial',
-  dailyConsumption: 100,
-  weeklyConsumption: 700,
-  monthlyConsumption: (100 * 365) / 12,
-  annualConsumption: 36500,
-  hourlyProfile: generateSyntheticProfile('comercial', 100),
-  monthlyProfile: DAYS_IN_MONTH.map((days) => 100 * days)
-}
-
-const defaultGeneration: GenerationData = {
-  mode: 'synthetic',
-  seasonalityMode: 'auto',
-  hourlyGeneration: generateSolarFromIrradiance(15, 80, defaultIrradiance.annualAverage),
-  installedPower: 15,
-  performanceRatio: 80,
-  irradiance: defaultIrradiance,
-  annualGeneration: 0,
-  monthlyAverage: 0,
-  monthlyGeneration: DEFAULT_MONTHLY_IRRADIANCE.map((irr, index) => {
-    const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index]
-    return generateSolarFromIrradiance(15, 80, irr).reduce((a, b) => a + b, 0) * daysInMonth
-  })
-}
-
-const defaultBattery: BatteryConfig = {
-  enabled: false,
-  capacity: 50,
-  chargePower: 10,
-  dischargePower: 10,
-  efficiency: 95,
-  initialSoc: 50,
-  minSoc: 20,
-  maxSoc: 100,
-  dod: 80,
-  quantity: 1,
-  arbitrageEnabled: false,
-  arbitrageMinSoc: 10,
-  arbitrageStrategy: 'auto_optimization',
-  arbitrageDailyLimit: 0,
-  chargeWindowStart: 21.5,
-  chargeWindowEnd: 17.5,
-  dischargeWindowStart: 17.5,
-  dischargeWindowEnd: 21.5,
-  targetSocAtPeakStart: 95,
-  costPerKwh: 1500
-}
-
-const defaultGenerator: GeneratorConfig = {
-  enabled: false,
-  nominalPower: 20
-}
-
-const defaultTariff: TariffConfig = {
-  enabled: false,
-  energyRate: 0.85,
-  te: 0.45,
-  tusd: 0.40,
-  peakRate: 2.75,
-  offPeakRate: 0.53,
-  contractedDemand: 0,
-  demandRate: 25,
-  peakHours: { start: 17.5, end: 21.5 },
-  monthlyPeakConsumption: 0,
-  monthlyOffPeakConsumption: 0,
-  currentMonthlyBill: 0,
-  minimumMonthlyBillCost: 0,
-  calculateWithTaxes: false,
-  icmsPercent: 0,
-  pisPercent: 0,
-  cofinsPercent: 0,
-  gridMode: 'zero-export',
-  gdType: 'GD1',
-  compensationFactor: 1.0
-}
-
-const defaultInvestment: InvestmentConfig = {
-  totalInvestment: 0,
-  annualMaintenanceCost: 0,
-  annualInterestRate: 8,
-  systemLifespan: 25,
-  tariffInflation: 3,
-  generalInflation: 4,
-  batteryReplacementInterval: 12,
-  inverterReplacementYear: 12
-}
+const defaultInvestment: InvestmentConfig = DEFAULT_INVESTMENT
 
 const emptyResults: SimulationResults = {
   hourlyData: [],
@@ -229,6 +138,8 @@ export function GridZeroDashboard() {
   const [selectedDate, setSelectedDate] = useState('')
   const [activeTab, setActiveTab] = useState('consumption')
   const [isSimulating, setIsSimulating] = useState(false)
+  // Muda a cada projeto aberto ou novo, para as abas que falharam tentarem de novo (item 8).
+  const [projectRevision, setProjectRevision] = useState(0)
   const simulationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const simulationRequestRef = useRef(0)
   const simulationInputs = useMemo(() => ({ consumption, generation, windowClipping, battery, generator, tariff, analysisMode }), [consumption, generation, windowClipping, battery, generator, tariff, analysisMode])
@@ -257,6 +168,9 @@ export function GridZeroDashboard() {
     setTariff(project.tariff)
     setAnalysisMode(project.analysisMode)
     setWindowClipping(project.windowClipping)
+    // Projeto salvo antes do item 8 não tem investimento: volta ao padrão em vez de herdar o anterior.
+    setInvestment(project.investment ?? defaultInvestment)
+    setProjectRevision((value) => value + 1)
   }
 
   const handleNewProject = () => {
@@ -269,7 +183,9 @@ export function GridZeroDashboard() {
     setTariff(defaultTariff)
     setAnalysisMode('pv-bess')
     setWindowClipping(100)
+    setInvestment(defaultInvestment)
     setResults(emptyResults)
+    setProjectRevision((value) => value + 1)
   }
 
   const runSimulation = useCallback(() => {
@@ -281,11 +197,19 @@ export function GridZeroDashboard() {
     setIsSimulating(true)
 
     simulationTimerRef.current = setTimeout(() => {
-      const simulationResults = simulateYear(simulationInputs)
-
-      if (requestId === simulationRequestRef.current) {
-        setResults(simulationResults)
-        setIsSimulating(false)
+      // Um dado que o motor não consegue simular não deixa a tela presa em "Processando…" (item 8, M7).
+      try {
+        const simulationResults = simulateYear(simulationInputs)
+        if (requestId === simulationRequestRef.current) {
+          setResults(simulationResults)
+          setIsSimulating(false)
+        }
+      } catch (error) {
+        console.error('Erro na simulação:', error)
+        if (requestId === simulationRequestRef.current) {
+          setIsSimulating(false)
+          toast.error('Não foi possível simular com os dados atuais. Os resultados mostrados são os da última simulação que deu certo.')
+        }
       }
       simulationTimerRef.current = null
     }, 200)
@@ -355,6 +279,7 @@ export function GridZeroDashboard() {
               tariff={tariff}
               analysisMode={analysisMode}
               windowClipping={windowClipping}
+              investment={investment}
             />
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Button
@@ -423,6 +348,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`consumption-${projectRevision}`} tabName="Consumo">
             <AnalysisModeSelector 
               mode={analysisMode} 
               onChange={setAnalysisMode} 
@@ -433,6 +359,7 @@ export function GridZeroDashboard() {
                 results={results}
                 referenceYear={tariff.referenceYear}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -444,6 +371,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`battery-${projectRevision}`} tabName="Bateria">
               <BatteryInputs
                 battery={battery}
                 onChange={setBattery}
@@ -455,6 +383,7 @@ export function GridZeroDashboard() {
                 generator={generator} 
                 onChange={setGenerator} 
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -466,10 +395,12 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`pv-${projectRevision}`} tabName="Fotovoltaico">
               <GenerationInputs 
                 generation={generation} 
                 onChange={setGeneration} 
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -481,12 +412,14 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`tariff-${projectRevision}`} tabName="Tarifas">
               <TariffInputs
                 tariff={tariff}
                 onChange={setTariff}
                 gridExport={results.gridExport}
                 months={results.months}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -498,6 +431,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`simulation-${projectRevision}`} tabName="Simulação">
               <SimulationTab
                 data={selectedDay?.hourlyData ?? results.hourlyData}
                 days={results.days}
@@ -510,6 +444,7 @@ export function GridZeroDashboard() {
                 projectName={projectName}
                 gridChargeShortfallKwh={selectedDay?.gridChargeShortfallKwh ?? 0}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -521,6 +456,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`results-${projectRevision}`} tabName="Resultados">
               {(results.warnings?.length ?? 0) > 0 && <Collapsible defaultOpen={false}>
                 <div className="glass-card rounded-xl border border-amber-500/40 p-4">
                   <CollapsibleTrigger asChild><Button variant="ghost" className="flex w-full items-center justify-between"><span className="flex items-center gap-2"><AlertTriangle className="size-4 text-amber-600" />Avisos ({results.warnings?.length ?? 0})</span><ChevronDown className="size-4" /></Button></CollapsibleTrigger>
@@ -563,6 +499,7 @@ export function GridZeroDashboard() {
                 tariff={tariff}
                 battery={battery}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -574,6 +511,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`economic-${projectRevision}`} tabName="Econômico">
               <EconomicAnalysis 
                 results={results}
                 tariff={tariff}
@@ -589,6 +527,7 @@ export function GridZeroDashboard() {
                 scenarios={results.scenarios}
                 onInvestmentChange={setInvestment}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
 
@@ -600,6 +539,7 @@ export function GridZeroDashboard() {
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
             >
+              <TabErrorBoundary key={`report-${projectRevision}`} tabName="Relatório">
               <ReportGenerator 
                 results={results}
                 consumption={consumption}
@@ -609,6 +549,7 @@ export function GridZeroDashboard() {
                 analysisMode={analysisMode}
                 projectName={projectName}
               />
+              </TabErrorBoundary>
             </motion.div>
           </TabsContent>
         </Tabs>

@@ -21,15 +21,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Project, getAllProjects, saveProject, deleteProject, createNewProject, withDefaults } from "@/lib/project-storage"
-import { readCustomBatteries, replaceCustomBatteries } from "@/lib/battery-catalog"
+import { Project, getAllProjects, saveProject, deleteProject, createNewProject } from "@/lib/project-storage"
+import { readCustomBatteries, mergeCustomBatteries } from "@/lib/battery-catalog"
 import { 
   ConsumptionProfile, 
   GenerationData, 
   BatteryConfig, 
   GeneratorConfig, 
   TariffConfig, 
-  AnalysisMode 
+  AnalysisMode,
+  InvestmentConfig,
 } from "@/lib/grid-zero-types"
 import { Save, FolderOpen, Trash2, ChevronDown, Plus, FileText, Download, Upload } from "lucide-react"
 import { toast } from "sonner"
@@ -48,6 +49,7 @@ interface ProjectManagerProps {
   tariff: TariffConfig
   analysisMode: AnalysisMode
   windowClipping: number
+  investment: InvestmentConfig
 }
 
 export function ProjectManager({
@@ -62,7 +64,8 @@ export function ProjectManager({
   generator,
   tariff,
   analysisMode,
-  windowClipping
+  windowClipping,
+  investment,
 }: ProjectManagerProps) {
   const [projects, setProjects] = useState<Project[]>([])
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
@@ -87,7 +90,8 @@ export function ProjectManager({
       generator,
       tariff,
       analysisMode,
-      windowClipping
+      windowClipping,
+      investment
     )
     project.customBatteries = readCustomBatteries()
     
@@ -101,11 +105,17 @@ export function ProjectManager({
     toast.success("Projeto salvo com sucesso!")
   }
 
+  // Abrir um projeto junta as baterias dele às da biblioteca, sem apagar nenhuma (item 8).
+  const announceBatteries = (added: number) => {
+    if (added > 0) toast.info(`${added} bateria${added > 1 ? 's personalizadas do projeto entraram' : ' personalizada do projeto entrou'} na biblioteca.`)
+  }
   const handleLoad = (project: Project) => {
-    replaceCustomBatteries(project.customBatteries ?? [])
+    const added = mergeCustomBatteries(project.customBatteries ?? [])
     onProjectLoad(project)
     setLoadDialogOpen(false)
     toast.success(`Projeto "${project.name}" carregado`)
+    announceBatteries(added)
+    if (!project.investment) toast.info('Este projeto foi salvo sem a Análise de Investimento: os campos voltaram aos valores padrão.')
   }
 
   const handleDelete = (id: string, name: string) => {
@@ -114,22 +124,22 @@ export function ProjectManager({
     toast.success(`Projeto "${name}" excluido`)
   }
 
-  // Export project to .gridzero file
-  const handleExport = () => {
-    const projectData = {
-      version: "3.0",
-      exportedAt: new Date().toISOString(),
-      name: projectName || "Projeto Grid-Zero",
-      consumption,
-      generation,
-      battery,
-      generator,
-      tariff,
-      analysisMode,
-      windowClipping,
-      customBatteries: readCustomBatteries()
+  // lib/project-file (com o zod) só é carregado ao exportar ou importar, para não pesar na página.
+  const loadProjectFile = async () => {
+    try {
+      return await import("@/lib/project-file")
+    } catch {
+      toast.error('Não foi possível carregar esta parte do simulador. Recarregue a página e tente de novo.')
+      return null
     }
-    
+  }
+  // Export project to .gridzero file
+  const handleExport = async () => {
+    const fileModule = await loadProjectFile()
+    if (!fileModule) return
+    const { buildProjectFile } = fileModule
+    const projectData = buildProjectFile({ name: projectName, consumption, generation, battery, generator, tariff, analysisMode, windowClipping, investment, customBatteries: readCustomBatteries() })
+
     const blob = new Blob([JSON.stringify(projectData, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -148,43 +158,29 @@ export function ProjectManager({
     if (!file) return
 
     const reader = new FileReader()
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
+      // A importação confere o arquivo e o simula uma vez antes de trocar a tela (item 8, achado M7).
+      const fileModule = await loadProjectFile()
+      if (!fileModule) return
+      const { parseProjectFile } = fileModule
       try {
-        const content = e.target?.result as string
-        const projectData = JSON.parse(content)
-        
-        // Validate project data
-        if (!projectData.consumption || !projectData.generation) {
-          toast.error("Arquivo de projeto invalido")
+        const parsed = parseProjectFile(String(e.target?.result ?? ''), file.name)
+        if (!parsed.ok) {
+          toast.error(parsed.error)
           return
         }
-        
-        // Create project object for loading
-        const project: Project = {
-          id: `imported-${Date.now()}`,
-          name: projectData.name || file.name.replace('.gridzero', '').replace('.json', ''),
-          consumption: projectData.consumption,
-          generation: projectData.generation,
-          battery: projectData.battery || battery,
-          generator: projectData.generator || generator,
-          tariff: projectData.tariff || tariff,
-          analysisMode: projectData.analysisMode || 'pv-bess',
-          windowClipping: projectData.windowClipping || 100,
-          customBatteries: Array.isArray(projectData.customBatteries) ? projectData.customBatteries : [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        }
-        
-        const migratedProject = withDefaults(project)
-        replaceCustomBatteries(migratedProject.customBatteries ?? [])
-        onProjectLoad(migratedProject)
-        onProjectNameChange(migratedProject.name)
-        toast.success(`Projeto "${project.name}" importado com sucesso!`)
+        const added = mergeCustomBatteries(parsed.project.customBatteries ?? [])
+        onProjectLoad(parsed.project)
+        onProjectNameChange(parsed.project.name)
+        toast.success(`Projeto "${parsed.project.name}" importado com sucesso!`)
+        announceBatteries(added)
+        parsed.notes.forEach((note) => toast.info(note))
       } catch (error) {
-        toast.error("Erro ao ler arquivo de projeto")
-        console.error("Import error:", error)
+        console.error('Erro ao importar o projeto:', error)
+        toast.error('Não foi possível importar este arquivo.')
       }
     }
+    reader.onerror = () => toast.error('Não foi possível ler o arquivo.')
     reader.readAsText(file)
     
     // Reset input
