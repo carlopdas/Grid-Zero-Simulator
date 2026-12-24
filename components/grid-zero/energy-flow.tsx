@@ -5,64 +5,48 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Sankey, Tooltip } from "recharts"
 import { Workflow } from "lucide-react"
-import { DayResult, HourlySimulationResult } from "@/lib/grid-zero-types"
+import { DayResult } from "@/lib/grid-zero-types"
 import { ENERGY_SERIES } from "@/lib/chart-colors"
+import { dayEnergyFlow, yearEnergyFlow, type FlowNodeId } from "@/lib/energy-flow"
 
 type FlowView = "day" | "year"
-type FlowNodeId = "solar" | "grid" | "generator" | "battery" | "load" | "export" | "curtailment" | "clipping" | "losses"
 
-const NODE_ORDER: FlowNodeId[] = ["solar", "grid", "generator", "battery", "load", "export", "curtailment", "clipping", "losses"]
+const NODE_ORDER: FlowNodeId[] = ["solar", "grid", "generator", "storedBefore", "battery", "load", "export", "curtailment", "clipping", "losses", "storedAfter"]
 
+// Cor de cada nó; a ligação leva a cor da origem, menos as que vão para injeção, corte e perdas.
 const NODE_META: Record<FlowNodeId, { name: string; color: string }> = {
   solar: { name: "Solar", color: ENERGY_SERIES.solarUseful.color },
   grid: { name: "Rede", color: ENERGY_SERIES.gridImport.color },
-  generator: { name: "Gerador", color: ENERGY_SERIES.gridExport.color },
+  generator: { name: "Gerador", color: "#ea580c" },
+  storedBefore: { name: "Já na bateria", color: ENERGY_SERIES.discharge.color },
   battery: { name: "Bateria", color: ENERGY_SERIES.discharge.color },
   load: { name: "Carga", color: ENERGY_SERIES.load.color },
   export: { name: "Injeção na rede", color: ENERGY_SERIES.gridExport.color },
-  curtailment: { name: "Curtailment", color: ENERGY_SERIES.curtailed.color },
+  curtailment: { name: "Sobra cortada", color: ENERGY_SERIES.curtailed.color },
   clipping: { name: "Corte do inversor", color: ENERGY_SERIES.curtailed.color },
-  losses: { name: "Perdas", color: "var(--muted-foreground)" },
+  losses: { name: "Perdas da bateria", color: "var(--muted-foreground)" },
+  storedAfter: { name: "Fica na bateria", color: ENERGY_SERIES.chargeSolar.color },
+}
+const LINK_COLOR_BY_TARGET: Partial<Record<FlowNodeId, string>> = {
+  export: NODE_META.export.color,
+  curtailment: NODE_META.curtailment.color,
+  clipping: NODE_META.clipping.color,
+  losses: NODE_META.losses.color,
+  storedAfter: NODE_META.storedAfter.color,
 }
 
+// Ligações menores que isto não são desenhadas, mas continuam nos totais de entradas e saídas.
 const MIN_LINK_KWH = 0.05
-const ENTRY_NODES: FlowNodeId[] = ["solar", "grid", "generator"]
-const EXIT_NODES: FlowNodeId[] = ["load", "export", "curtailment", "clipping", "losses"]
 
 const kwhFormatter = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const formatKwh = (value: number) => kwhFormatter.format(Number.isFinite(value) ? value : 0)
+const formatKwh = (value: number) => {
+  const rounded = Number.isFinite(value) ? Math.round(value * 10) / 10 : 0
+  return kwhFormatter.format(rounded === 0 ? 0 : rounded)
+}
 
 function formatDate(iso: string) {
   const [year, month, day] = iso.split("-")
   return year && month && day ? `${day}/${month}/${year}` : iso
-}
-
-function sumFlows(rows: HourlySimulationResult[]) {
-  const totals = {
-    solarToLoad: 0,
-    solarToBattery: 0,
-    gridToBattery: 0,
-    gridToLoad: 0,
-    generatorToLoad: 0,
-    batteryToLoad: 0,
-    solarToCurtailment: 0,
-    solarToExport: 0,
-    solarToClipping: 0,
-    batteryInput: 0,
-  }
-  for (const row of rows) {
-    totals.solarToLoad += row.usefulGeneration
-    totals.solarToBattery += row.batteryChargeSolar
-    totals.gridToBattery += row.batteryChargeGrid
-    totals.gridToLoad += Math.max(0, row.gridImport - row.batteryChargeGrid)
-    totals.generatorToLoad += row.generatorOutput
-    totals.batteryToLoad += row.batteryDischarge
-    totals.solarToCurtailment += row.curtailed
-    totals.solarToExport += row.gridExport
-    totals.solarToClipping += row.originalGeneration - row.clippedGeneration
-    totals.batteryInput += row.batteryChargeSolar + row.batteryChargeGrid
-  }
-  return totals
 }
 
 function useElementWidth<T extends HTMLElement>() {
@@ -175,6 +159,7 @@ function EnergyFlowTooltip({ active, payload, totalEntries = 0 }: EnergyFlowTool
 interface EnergyFlowProps {
   days: DayResult[]
   selectedDay?: DayResult
+  /** Capacidade do banco em kWh, como o motor a usa (batteryBankKwh); zero sem bateria. */
   capacityKwh: number
 }
 
@@ -183,26 +168,12 @@ export function EnergyFlow({ days, selectedDay, capacityKwh }: EnergyFlowProps) 
   const [containerRef, width] = useElementWidth<HTMLDivElement>()
 
   const flows = useMemo(() => {
-    const rows = view === "day" ? selectedDay?.hourlyData ?? [] : days.flatMap((entry) => entry.hourlyData)
-    const sums = sumFlows(rows)
-    const storageVariation = view === "day"
-      ? selectedDay ? ((selectedDay.endSoc - selectedDay.startSoc) / 100) * capacityKwh : 0
-      : days.length > 0 ? ((days[days.length - 1].endSoc - days[0].startSoc) / 100) * capacityKwh : 0
-    const batteryToLosses = Math.max(0, sums.batteryInput - sums.batteryToLoad - storageVariation)
-
-    const candidates: Array<{ source: FlowNodeId; target: FlowNodeId; value: number; color: string }> = [
-      { source: "solar", target: "load", value: sums.solarToLoad, color: NODE_META.solar.color },
-      { source: "solar", target: "battery", value: sums.solarToBattery, color: NODE_META.solar.color },
-      { source: "grid", target: "battery", value: sums.gridToBattery, color: NODE_META.grid.color },
-      { source: "grid", target: "load", value: sums.gridToLoad, color: NODE_META.grid.color },
-      { source: "generator", target: "load", value: sums.generatorToLoad, color: NODE_META.generator.color },
-      { source: "battery", target: "load", value: sums.batteryToLoad, color: NODE_META.battery.color },
-      { source: "solar", target: "export", value: sums.solarToExport, color: NODE_META.export.color },
-      { source: "solar", target: "curtailment", value: sums.solarToCurtailment, color: NODE_META.curtailment.color },
-      { source: "solar", target: "clipping", value: sums.solarToClipping, color: NODE_META.clipping.color },
-      { source: "battery", target: "losses", value: batteryToLosses, color: NODE_META.losses.color },
-    ]
-    const activeLinks = candidates.filter((link) => link.value > MIN_LINK_KWH)
+    const flow = view === "day"
+      ? selectedDay ? dayEnergyFlow(selectedDay, capacityKwh) : null
+      : days.length > 0 ? yearEnergyFlow(days, capacityKwh) : null
+    const activeLinks = (flow?.links ?? [])
+      .filter((link) => link.value > MIN_LINK_KWH)
+      .map((link) => ({ ...link, color: LINK_COLOR_BY_TARGET[link.target] ?? NODE_META[link.source].color }))
 
     const usedNodes = new Set<FlowNodeId>()
     const nodeTotals = new Map<FlowNodeId, { incoming: number; outgoing: number }>()
@@ -235,26 +206,23 @@ export function EnergyFlow({ days, selectedDay, capacityKwh }: EnergyFlowProps) 
       color: link.color,
     }))
 
-    const entries = activeLinks
-      .filter((link) => ENTRY_NODES.includes(link.source))
-      .reduce((sum, link) => sum + link.value, 0)
-    const exits = activeLinks
-      .filter((link) => EXIT_NODES.includes(link.target))
-      .reduce((sum, link) => sum + link.value, 0)
-
-    return { nodes, links, entries, exits, difference: entries - exits, hasData: activeLinks.length > 0 }
+    // Totais com todas as ligações, também as que não são desenhadas por serem pequenas.
+    const entries = flow?.entries ?? 0
+    const exits = flow?.exits ?? 0
+    const showsStock = usedNodes.has("storedBefore") || usedNodes.has("storedAfter")
+    return { nodes, links, entries, exits, difference: entries - exits, hasData: activeLinks.length > 0, showsStock }
   }, [days, selectedDay, capacityKwh, view])
 
   const compact = width > 0 && width < 520
   const chartHeight = compact ? 300 : 360
   const chartMargin = compact
-    ? { top: 14, right: 78, bottom: 14, left: 58 }
-    : { top: 14, right: 92, bottom: 14, left: 68 }
+    ? { top: 14, right: 104, bottom: 14, left: 80 }
+    : { top: 14, right: 116, bottom: 14, left: 88 }
 
   const dateLabel = selectedDay?.day.date ? formatDate(selectedDay.day.date) : "—"
   const subtitle = view === "day"
     ? `Balanço do dia ${dateLabel} · valores em kWh`
-    : "Balanço anual com todos os dias simulados · valores em kWh"
+    : "Balanço do ano, com todos os dias simulados · valores em kWh"
 
   return (
     <Card className="glass-card section-blue animate-fade-in-up">
@@ -318,6 +286,12 @@ export function EnergyFlow({ days, selectedDay, capacityKwh }: EnergyFlowProps) 
             Entradas <span className="font-medium tabular-nums text-foreground">{formatKwh(flows.entries)}</span> kWh · Saídas{" "}
             <span className="font-medium tabular-nums text-foreground">{formatKwh(flows.exits)}</span> kWh · Diferença{" "}
             <span className="font-medium tabular-nums text-foreground">{formatKwh(flows.difference)}</span> kWh
+          </p>
+        )}
+        {flows.hasData && flows.showsStock && (
+          <p className="mt-1 text-center text-xs text-muted-foreground">
+            "Já na bateria" e "Fica na bateria" mostram quanto a energia guardada na bateria caiu ou subiu entre o início e o fim
+            do período.
           </p>
         )}
       </CardContent>

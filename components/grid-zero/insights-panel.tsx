@@ -2,8 +2,8 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { BatteryConfig, SimulationResults, TariffConfig } from "@/lib/grid-zero-types"
-import { buildInsights, type InsightSeverity } from "@/lib/insights"
+import { BatteryConfig, SimulationInputs, SimulationResults, TariffConfig } from "@/lib/grid-zero-types"
+import { buildConcepts, buildInsights, buildTechnicalNotes, type InsightSeverity } from "@/lib/insights"
 import { 
   Lightbulb, 
   Info, 
@@ -19,6 +19,14 @@ interface InsightsPanelProps {
   batteryEnabled: boolean
   tariff: TariffConfig
   battery: BatteryConfig
+  inputs: SimulationInputs
+}
+
+const CONCEPT_ICONS: Record<string, React.ReactNode> = {
+  "grid-mode": <Zap className="h-5 w-5 text-primary" />,
+  surplus: <AlertTriangle className="h-5 w-5 text-solar" />,
+  "self-consumption": <Sun className="h-5 w-5 text-solar" />,
+  independence: <Battery className="h-5 w-5 text-battery" />,
 }
 
 const SEVERITY_LABELS: Record<InsightSeverity, string> = {
@@ -51,33 +59,18 @@ function ConceptCard({ title, description, icon }: ConceptCardProps) {
   )
 }
 
-export function InsightsPanel({ results, batteryEnabled, tariff, battery }: InsightsPanelProps) {
+export function InsightsPanel({ results, batteryEnabled, tariff, battery, inputs }: InsightsPanelProps) {
   const insights = buildInsights(results, tariff, battery, batteryEnabled)
+  const concepts = buildConcepts(inputs)
+  const notes = buildTechnicalNotes(inputs)
 
   return (
     <div className="space-y-6">
       {/* Concept Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <ConceptCard
-          title="Grid Zero"
-          description="Operação onde a exportação de energia para rede é mantida em zero por controle dinâmico do inversor, garantindo conformidade regulatória."
-          icon={<Zap className="h-5 w-5 text-primary" />}
-        />
-        <ConceptCard
-          title="Curtailment"
-          description="Energia solar disponível porém não utilizada devido a restrições operacionais do modo Grid Zero quando geração excede demanda."
-          icon={<AlertTriangle className="h-5 w-5 text-solar" />}
-        />
-        <ConceptCard
-          title="Autoconsumo"
-          description="Percentual da geração fotovoltaica efetivamente utilizada localmente para suprir a carga instantânea."
-          icon={<Sun className="h-5 w-5 text-solar" />}
-        />
-        <ConceptCard
-          title="Independência Energética"
-          description="Percentual da carga total atendida por geração local, armazenamento e backup, sem necessidade da rede."
-          icon={<Battery className="h-5 w-5 text-battery" />}
-        />
+        {concepts.map((concept) => (
+          <ConceptCard key={concept.id} title={concept.title} description={concept.text} icon={CONCEPT_ICONS[concept.id]} />
+        ))}
       </div>
 
       {/* Dynamic Insights */}
@@ -87,7 +80,7 @@ export function InsightsPanel({ results, batteryEnabled, tariff, battery }: Insi
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-600/20">
               <Lightbulb className="h-4 w-4 text-amber-400" />
             </div>
-            Observações Automáticas
+            Observações automáticas
           </CardTitle>
           <CardDescription className="text-muted-foreground">
             Análises baseadas nos resultados da simulação
@@ -99,7 +92,7 @@ export function InsightsPanel({ results, batteryEnabled, tariff, battery }: Insi
               <Info className="h-4 w-4" />
               <AlertTitle>Nenhuma observação com os dados atuais</AlertTitle>
               <AlertDescription>
-                O sistema está operando sem pontos de atenção nas regras avaliadas.
+                Nenhuma das regras avaliadas encontrou ponto de atenção. Os avisos da simulação ficam no topo da aba Resultados.
               </AlertDescription>
             </Alert>
           ) : (
@@ -124,7 +117,7 @@ export function InsightsPanel({ results, batteryEnabled, tariff, battery }: Insi
                 </AlertTitle>
                 <AlertDescription>
                   <p className="font-medium text-foreground">{insight.value}</p>
-                  <p>{insight.suggestion}</p>
+                  {insight.suggestion && <p>{insight.suggestion}</p>}
                 </AlertDescription>
               </Alert>
             ))
@@ -139,22 +132,19 @@ export function InsightsPanel({ results, batteryEnabled, tariff, battery }: Insi
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-slate-500/20 to-slate-600/20">
               <Info className="h-4 w-4 text-muted-foreground" />
             </div>
-            Notas Técnicas
+            Notas técnicas
           </CardTitle>
+          <CardDescription className="text-muted-foreground">
+            Como a simulação trata cada equipamento com a configuração atual
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <p>
-            <strong className="text-foreground">Estratégia de Bateria:</strong> Armazenar excedente solar durante períodos de alta geração e descarregar durante déficits, sempre respeitando limites de SOC configurados.
-          </p>
-          <p>
-            <strong className="text-foreground">Lógica do Gerador:</strong> Acionado automaticamente quando geração FV + descarga de bateria são insuficientes para atender a carga.
-          </p>
-          <p>
-            <strong className="text-foreground">Garantia Grid Zero:</strong> A exportação para rede é sempre zero - qualquer excedente que não pode ser armazenado é curtailed (desperdiçado).
-          </p>
-          <p>
-            <strong className="text-foreground">Window Clipping:</strong> Limitação percentual aplicada à geração máxima do inversor, simulando restrições operacionais ou despacho controlado.
-          </p>
+          {notes.map((note) => (
+            <p key={note.id}>
+              <strong className="text-foreground">{note.title}:</strong> {note.text}
+            </p>
+          ))}
+          {notes.length === 0 && <p>Sem sistema: a simulação considera só a carga atendida pela rede.</p>}
         </CardContent>
       </Card>
     </div>

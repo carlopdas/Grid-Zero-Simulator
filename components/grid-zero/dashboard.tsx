@@ -45,6 +45,7 @@ import {
 } from "@/lib/grid-zero-types"
 import { generateSyntheticProfile, simulateYear } from "@/lib/simulation-engine"
 import { batteryLife, resolveInvestment } from "@/lib/finance"
+import { batteryBankKwh } from "@/lib/energy-flow"
 import { 
   Zap, 
   Battery, 
@@ -484,7 +485,7 @@ export function GridZeroDashboard() {
               <EnergyFlow
                 days={results.days ?? []}
                 selectedDay={selectedDay}
-                capacityKwh={battery.capacity * (battery.quantity ?? 1)}
+                capacityKwh={batteryBankKwh(battery, analysisMode)}
               />
               <ComparisonChart results={results} />
               <MonthlyChart 
@@ -498,6 +499,7 @@ export function GridZeroDashboard() {
                 batteryEnabled={battery.enabled && analysisMode === 'pv-bess'}
                 tariff={tariff}
                 battery={battery}
+                inputs={simulationInputs}
               />
               </TabErrorBoundary>
             </motion.div>

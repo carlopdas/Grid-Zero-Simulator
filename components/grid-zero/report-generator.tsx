@@ -57,7 +57,8 @@ export function ReportGenerator({
     'pv-bess': 'Fotovoltaico + BESS'
   }
 
-  const optimizationWarnings = (results.warnings ?? []).filter((warning) => warning.id !== 'bill-divergence')
+  // Todos os avisos da simulação, também o da fatura que diverge da informada (as observações não repetem avisos).
+  const optimizationWarnings = results.warnings ?? []
   const bank = reportBattery(results, battery, analysisMode)
   const peak = reportPeak(results, tariff)
   const insights = buildInsights(results, tariff, battery, battery.enabled && analysisMode === 'pv-bess')
