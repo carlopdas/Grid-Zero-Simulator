@@ -2,6 +2,7 @@
 // o motor antigo (runGridZeroSimulation e cálculos econômicos/dimensionamento) foi removido no
 // item 1 do plano de correção (23/12/2026) porque nada mais o chamava.
 import {
+  ConsumptionProfile,
   SimulationInputs,
   COMMERCIAL_PROFILE,
   INDUSTRIAL_PROFILE,
@@ -50,6 +51,13 @@ export function generateSyntheticProfile(
   const scale = dailyConsumption / profileSum
   
   return baseProfile.map(v => v * scale)
+}
+
+/** Perfil horário sintético refeito quando o consumo é diário por tipo (item 13f): antes, um useEffect do painel
+ * refazia o perfil depois de cada mudança que o próprio onChange já tinha refeito (duas atualizações por mudança). */
+export function withSyntheticProfile(consumption: ConsumptionProfile): ConsumptionProfile {
+  if (consumption.type === 'personalizado' || consumption.mode !== 'daily') return consumption
+  return { ...consumption, hourlyProfile: generateSyntheticProfile(consumption.type, consumption.dailyConsumption) }
 }
 
 export function generateSolarFromIrradiance(

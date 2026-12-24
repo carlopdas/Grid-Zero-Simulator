@@ -63,6 +63,12 @@ export function effectiveMinSoc(battery: Pick<BatteryConfig, 'minSoc' | 'dod' | 
   return Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageEnabled ? battery.arbitrageMinSoc ?? 0 : 0)
 }
 
+/** SOC abaixo de um mínimo, sem contar a sobra da conta em ponto flutuante (item 13f): 100 − 92,3 dá
+ * 7,700000000000003, e um SOC digitado como 7,7 aparecia como "abaixo do mínimo efetivo 7,7%". */
+export function socBelow(value: number, minimum: number): boolean {
+  return value < minimum - 1e-9
+}
+
 /** Capacidade útil (kWh): entre o SOC máximo e o mínimo efetivo que o motor usa (mínimo, 100 − DoD e reserva da arbitragem). */
 export function batteryUsableKwh(battery: BatteryConfig): number {
   const minimum = effectiveMinSoc(battery)

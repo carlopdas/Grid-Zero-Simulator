@@ -2,7 +2,7 @@ import type { SimulationInputs, SimWarning, YearResult } from './grid-zero-types
 import { resolveGenerator } from './generator'
 import { impliedFactorText, impliedMonthlyFactors } from './consumption'
 import { fmtNum } from './format'
-import { effectiveMinSoc, FINANCE_DEFAULTS } from './finance'
+import { effectiveMinSoc, FINANCE_DEFAULTS, socBelow } from './finance'
 import { resolveGeneration } from './generation'
 import { referenceYearOf } from './calendar'
 
@@ -15,9 +15,9 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
   // inicial, com a bateria desligada, já mostrava "A reserva está abaixo do SOC mínimo efetivo".
   const bessOn = battery.enabled && inputs.analysisMode === 'pv-bess'
   const manualSoc = battery.socMode === 'manual' // no modo automático o SOC inicial não é usado e o campo fica escondido
-  if (bessOn && manualSoc && battery.initialSoc < minimum) add('initial-soc-low', 'battery', `SOC inicial ${battery.initialSoc}% abaixo do mínimo efetivo ${minimum}%: usando ${minimum}%`, 'warning', 'initialSoc')
-  if (bessOn && manualSoc && battery.initialSoc > battery.maxSoc) add('initial-soc-high', 'battery', `SOC inicial acima do máximo ${battery.maxSoc}%; será limitado.`, 'warning', 'initialSoc')
-  if (bessOn && battery.arbitrageEnabled && (battery.arbitrageMinSoc ?? 0) < minimum) add('reserve-below-min', 'battery', 'A reserva está abaixo do SOC mínimo efetivo.', 'warning', 'arbitrageMinSoc')
+  if (bessOn && manualSoc && socBelow(battery.initialSoc, minimum)) add('initial-soc-low', 'battery', `SOC inicial ${fmtNum(battery.initialSoc, 2)}% abaixo do mínimo efetivo ${fmtNum(minimum, 2)}%: usando ${fmtNum(minimum, 2)}%`, 'warning', 'initialSoc')
+  if (bessOn && manualSoc && battery.initialSoc > battery.maxSoc) add('initial-soc-high', 'battery', `SOC inicial acima do máximo ${fmtNum(battery.maxSoc, 2)}%; será limitado.`, 'warning', 'initialSoc')
+  if (bessOn && battery.arbitrageEnabled && socBelow(battery.arbitrageMinSoc ?? 0, minimum)) add('reserve-below-min', 'battery', 'A reserva está abaixo do SOC mínimo efetivo.', 'warning', 'arbitrageMinSoc')
   // O SOC alvo do início da ponta só vale quando a bateria carrega pela rede (year-simulation.ts).
   const gridCharging = battery.arbitrageEnabled && tariff.enabled && battery.arbitrageStrategy !== 'solar_only'
   if (bessOn && gridCharging && (battery.targetSocAtPeakStart ?? 0) > battery.maxSoc) add('target-above-max', 'battery', 'O SOC alvo supera o SOC máximo.', 'warning', 'targetSocAtPeakStart')
