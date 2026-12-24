@@ -12,6 +12,7 @@ import {
   ChevronRight
 } from "lucide-react"
 import Link from "next/link"
+import { PRIVACY_TEXT } from "@/lib/privacy-text"
 
 // Hero Section
 function HeroSection() {
@@ -337,6 +338,7 @@ function Footer() {
             Simulador de armazenamento de energia
           </p>
         </div>
+        <p className="mt-8 text-center text-xs text-[#94A3B8] md:text-left">{PRIVACY_TEXT.analytics}</p>
       </div>
     </footer>
   )

@@ -31,6 +31,7 @@ import { ThemeToggle } from "./theme-toggle"
 import { ProjectManager } from "./project-manager"
 import { TabErrorBoundary } from "./tab-error-boundary"
 import { Project, DEFAULT_INVESTMENT } from "@/lib/project-storage"
+import { PRIVACY_TEXT } from "@/lib/privacy-text"
 import { defaultBattery, defaultConsumption, defaultGeneration, defaultGenerator, defaultTariff } from "@/lib/defaults"
 import { toast } from "sonner"
 import { 
@@ -571,6 +572,7 @@ export function GridZeroDashboard() {
       >
         <div className="container mx-auto px-4 text-center text-xs text-muted-foreground">
           Grid-Zero Sizing Platform · Dimensionamento técnico e econômico de sistemas de armazenamento
+          <p className="mx-auto mt-1 max-w-3xl">{PRIVACY_TEXT.footer}</p>
         </div>
       </motion.footer>
     </div>

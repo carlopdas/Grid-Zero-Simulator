@@ -22,6 +22,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Project, getAllProjects, saveProject, deleteProject, createNewProject } from "@/lib/project-storage"
+import { clearBrowserData } from "@/lib/browser-data"
+import { PRIVACY_TEXT, clearDescription } from "@/lib/privacy-text"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { readCustomBatteries, mergeCustomBatteries } from "@/lib/battery-catalog"
 import { 
   ConsumptionProfile, 
@@ -121,8 +133,28 @@ export function ProjectManager({
   const handleDelete = (id: string, name: string) => {
     deleteProject(id)
     setProjects(getAllProjects())
-    toast.success(`Projeto "${name}" excluido`)
+    toast.success(`Projeto "${name}" excluído`)
   }
+
+  // Apaga deste navegador os projetos, a biblioteca de baterias e as escolhas das telas (item 13d, achado B3).
+  const [clearOpen, setClearOpen] = useState(false)
+  // O aviso conta os projetos guardados agora: outra aba pode ter salvo depois que esta abriu.
+  const openClearDialog = () => {
+    setProjects(getAllProjects())
+    setClearOpen(true)
+  }
+  const handleClearBrowserData = () => {
+    try {
+      clearBrowserData()
+      toast.success(PRIVACY_TEXT.cleared)
+    } catch {
+      toast.error(PRIVACY_TEXT.clearFailed)
+    }
+    setProjects(getAllProjects())
+    setClearOpen(false)
+  }
+  // Ao fechar o aviso, o foco volta ao botão Abrir (o aviso abre pelo menu, sem botão próprio).
+  const openButtonRef = useRef<HTMLButtonElement>(null)
 
   // lib/project-file (com o zod) só é carregado ao exportar ou importar, para não pesar na página.
   const loadProjectFile = async () => {
@@ -214,7 +246,7 @@ export function ProjectManager({
           <DialogHeader>
             <DialogTitle>Salvar Projeto</DialogTitle>
             <DialogDescription>
-              Salve sua configuração para editar posteriormente
+              Salve sua configuração para editar depois. {PRIVACY_TEXT.storage}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -243,7 +275,7 @@ export function ProjectManager({
       {/* Load Projects Dropdown */}
       <DropdownMenu open={loadDialogOpen} onOpenChange={setLoadDialogOpen}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="h-8 gap-1">
+          <Button ref={openButtonRef} variant="outline" size="sm" className="h-8 gap-1">
             <FolderOpen className="h-3 w-3" />
             <span className="hidden sm:inline">Abrir</span>
             <ChevronDown className="h-3 w-3" />
@@ -275,6 +307,7 @@ export function ProjectManager({
                   variant="ghost"
                   size="icon"
                   className="h-6 w-6 text-destructive hover:text-destructive"
+                  aria-label={`Excluir o projeto ${project.name}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     handleDelete(project.id, project.name)
@@ -290,8 +323,26 @@ export function ProjectManager({
             <Plus className="mr-2 h-4 w-4" />
             Novo Projeto
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={openClearDialog}>
+            <Trash2 className="mr-2 h-4 w-4" />
+            {PRIVACY_TEXT.clearButton}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <AlertDialog open={clearOpen} onOpenChange={setClearOpen}>
+        <AlertDialogContent onCloseAutoFocus={(event) => { event.preventDefault(); openButtonRef.current?.focus() }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{PRIVACY_TEXT.clearTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{clearDescription(projects.length)}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" onClick={handleClearBrowserData}>{PRIVACY_TEXT.clearConfirm}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Export Button */}
       <Button variant="outline" size="sm" className="h-8 gap-1" onClick={handleExport}>
