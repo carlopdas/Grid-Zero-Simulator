@@ -14,6 +14,8 @@ import { EnergyChart } from "./energy-chart"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Play, Clock, Download, AlertTriangle } from "lucide-react"
 import { fmtBRL, fmtNum } from "@/lib/format"
+import { toast } from "sonner"
+import { EXPORT_ERROR_TEXT, exportFileSlug } from "@/lib/export-file"
 import { cn } from "@/lib/utils"
 import { projectSeries } from "@/lib/energy-chart-series"
 import { useStoredValue } from "@/lib/use-chart-prefs"
@@ -111,11 +113,15 @@ export function SimulationTab({ data, isRunning, tariff, months = [], inputs, pr
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
-      const slug = projectName.toLowerCase().replace(/[^a-z0-9-]+/g, '-') || 'projeto'
       link.href = url
-      link.download = `gridzero-${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`
+      link.download = `gridzero-${exportFileSlug(projectName)}-${new Date().toISOString().slice(0, 10)}.xlsx`
       link.click()
-      URL.revokeObjectURL(url)
+      // Libera o endereço depois que o navegador começou o download (soltar na hora pode cancelar em alguns navegadores).
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      // Item 13f: antes, um erro aqui só destravava o botão, sem nenhum aviso.
+      console.error('Erro ao gerar a planilha do Excel', error)
+      toast.error(EXPORT_ERROR_TEXT)
     } finally { setExporting(false) }
   }
 

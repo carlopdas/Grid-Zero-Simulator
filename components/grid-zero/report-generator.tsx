@@ -48,7 +48,8 @@ export function ReportGenerator({
     a.href = url
     a.download = `relatorio-bess-${new Date().toISOString().split('T')[0]}.json`
     a.click()
-    URL.revokeObjectURL(url)
+    // Libera o endereço depois que o download começou (item 13f, como na planilha do Excel).
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const analysisModeLabels = {
