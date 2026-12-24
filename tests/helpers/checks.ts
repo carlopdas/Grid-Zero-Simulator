@@ -32,7 +32,8 @@ export function bessActive(inputs: SimulationInputs): boolean {
 export function usableBounds(inputs: SimulationInputs) {
   const b = inputs.battery
   const capacity = b.capacity * (b.quantity ?? 1)
-  const minSoc = Math.max(b.minSoc, 100 - b.dod, b.arbitrageMinSoc)
+  // A reserva da arbitragem só vale com a arbitragem ligada (item 11e); conta própria, sem usar lib/finance.ts.
+  const minSoc = Math.max(b.minSoc, 100 - b.dod, b.arbitrageEnabled ? b.arbitrageMinSoc : 0)
   return { capacity, minSoc, maxSoc: b.maxSoc, eta: Math.sqrt(b.efficiency / 100) }
 }
 
