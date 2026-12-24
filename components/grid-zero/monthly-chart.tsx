@@ -2,7 +2,8 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SimulationInputs, SimulationResults, MONTH_NAMES, GenerationData } from "@/lib/grid-zero-types"
-import { DAYS_IN_MONTH, runMonthlySimulation } from "@/lib/simulation-engine"
+import { useMemo } from "react"
+import { simulateYear } from "@/lib/simulation-engine"
 import { 
   ComposedChart, 
   Bar,
@@ -32,34 +33,30 @@ const COLORS = {
 }
 
 export function MonthlyChart({ results, monthlyConsumption, generation, simulationInputs }: MonthlyChartProps) {
-  const monthlyInputs: SimulationInputs = {
-    ...simulationInputs,
-    consumption: {
-      ...simulationInputs.consumption,
-      monthlyProfile: monthlyConsumption ?? simulationInputs.consumption.monthlyProfile,
-    },
-    generation: { ...simulationInputs.generation, ...(generation ?? {}) },
-  }
+  // Os 12 meses vêm da simulação da tela. Só quando ela ainda não trouxe os meses (antes da primeira simulação) o
+  // gráfico simula o ano uma vez, sem os cenários de comparação (item 13b, B1). Antes, simulava o ano inteiro, com
+  // os cenários, para cada mês que faltava (até 48 simulações do ano por desenho) e multiplicava o total do mês
+  // pelos dias.
+  const hasAllMonths = MONTH_NAMES.every((_, index) => results.months?.some((item) => item.month === index))
+  const fallbackMonths = useMemo(() => {
+    if (hasAllMonths) return []
+    const monthlyInputs: SimulationInputs = {
+      ...simulationInputs,
+      consumption: { ...simulationInputs.consumption, monthlyProfile: monthlyConsumption ?? simulationInputs.consumption.monthlyProfile },
+      generation: { ...simulationInputs.generation, ...(generation ?? {}) },
+    }
+    try { return simulateYear(monthlyInputs, undefined, false).months } catch { return [] }
+  }, [hasAllMonths, simulationInputs, monthlyConsumption, generation])
 
   const chartData = MONTH_NAMES.map((month, index) => {
-    const aggregate = results.months?.find((item) => item.month === index)
-    if (aggregate) return {
-      mes: month.substring(0, 3),
-      'Geração Solar': Math.round(aggregate.generationOriginal),
-      'Consumo': Math.round(aggregate.load),
-      'Importação Rede': Math.round(aggregate.importPeak + aggregate.importOffPeak),
-      'Sobra cortada': Math.round(aggregate.curtailed),
-      'Descarga da Bateria': Math.round(aggregate.discharge),
-    }
-    const days = DAYS_IN_MONTH[index]
-    const monthlyResults = runMonthlySimulation(monthlyInputs, index)
+    const aggregate = results.months?.find((item) => item.month === index) ?? fallbackMonths.find((item) => item.month === index)
     return {
       mes: month.substring(0, 3),
-      'Geração Solar': Math.round(monthlyResults.totalGenerated * days),
-      'Consumo': Math.round((monthlyInputs.consumption.monthlyProfile[index] ?? monthlyInputs.consumption.dailyConsumption * days)),
-      'Importação Rede': Math.round(monthlyResults.gridImport * days),
-      'Sobra cortada': Math.round(monthlyResults.curtailedEnergy * days),
-      'Descarga da Bateria': Math.round(monthlyResults.dischargedEnergy * days),
+      'Geração Solar': Math.round(aggregate?.generationOriginal ?? 0),
+      'Consumo': Math.round(aggregate?.load ?? 0),
+      'Importação Rede': Math.round(aggregate ? aggregate.importPeak + aggregate.importOffPeak : 0),
+      'Sobra cortada': Math.round(aggregate?.curtailed ?? 0),
+      'Descarga da Bateria': Math.round(aggregate?.discharge ?? 0),
     }
   })
 

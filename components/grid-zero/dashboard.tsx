@@ -496,7 +496,7 @@ export function GridZeroDashboard() {
                 results={results} 
                 monthlyConsumption={consumption.monthlyProfile}
                 generation={generation}
-                simulationInputs={{ consumption, generation, windowClipping, battery, generator, tariff, analysisMode }}
+                simulationInputs={simulationInputs}
               />
               <InsightsPanel 
                 results={results} 

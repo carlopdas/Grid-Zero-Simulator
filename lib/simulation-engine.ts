@@ -3,7 +3,6 @@
 // item 1 do plano de correção (23/12/2026) porque nada mais o chamava.
 import {
   SimulationInputs,
-  SimulationResults,
   COMMERCIAL_PROFILE,
   INDUSTRIAL_PROFILE,
   RESIDENTIAL_PROFILE,
@@ -12,7 +11,6 @@ import {
 
 export const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
 
-import { simulateYear as simulateAnnualYear } from './year-simulation'
 export { simulateDay, solveStableStart, simulateYear } from './year-simulation'
 export { buildYear } from './calendar'
 export { computeBill } from './bill'
@@ -26,27 +24,6 @@ export function getFinalTariffRate(
     ((taxes.icmsPercent ?? 0) + (taxes.pisPercent ?? 0) + (taxes.cofinsPercent ?? 0)) / 100,
   ))
   return baseRate / (1 - totalTax)
-}
-
-export function runMonthlySimulation(inputs: SimulationInputs, monthIndex: number): SimulationResults {
-  const year = simulateAnnualYear(inputs)
-  const month = year.months.find((entry) => entry.month === monthIndex)
-  const days = year.days.filter((entry) => entry.day.month === monthIndex)
-  if (!month || days.length === 0) return year
-  return {
-    ...year,
-    hourlyData: days[0].hourlyData,
-    totalConsumed: month.load,
-    totalGenerated: month.generationOriginal,
-    gridImport: month.importPeak + month.importOffPeak,
-    solarDirectConsumption: month.generationUseful,
-    curtailedEnergy: month.curtailed,
-    dischargedEnergy: month.discharge,
-    economic: { ...year.economic, monthlySavings: month.savings, annualSavings: month.savings * 12, dailySavings: month.savings / Math.max(1, month.days) },
-    days,
-    months: [month],
-    warnings: year.warnings,
-  }
 }
 
 export function generateSyntheticProfile(

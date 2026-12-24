@@ -411,12 +411,21 @@ export function simulateYear(inputs: SimulationInputs, year = referenceYearOf(in
     chargeInputKwh: chargedSolar + chargedGrid, gridChargeShortfallKwh: days.reduce((s, d) => s + d.gridChargeShortfallKwh, 0), scenarios,
   }
   if (includeScenarios) {
-    const noSystem = simulateYear({ ...inputs, analysisMode: 'load-only', battery: { ...inputs.battery, enabled: false }, generator: { ...inputs.generator, enabled: false } }, year, false)
-    const pvOnly = simulateYear({ ...inputs, analysisMode: 'pv-only', battery: { ...inputs.battery, enabled: false } }, year, false)
+    // Item 13b (B1): o cenário que tem o mesmo modo da simulação principal é ela mesma (no modo só carga, o motor já
+    // desliga bateria e gerador; fora do modo com bateria, ou com a bateria desligada, a bateria não entra).
+    // Reaproveita o resultado em vez de simular o ano de novo.
+    // tests/performance.test.ts confere que os cenários saem iguais aos simulados à parte.
+    const main: Pick<YearResult, 'months' | 'dischargedEnergy'> = { months, dischargedEnergy: discharged }
+    const noSystem = inputs.analysisMode === 'load-only'
+      ? main
+      : simulateYear({ ...inputs, analysisMode: 'load-only', battery: { ...inputs.battery, enabled: false }, generator: { ...inputs.generator, enabled: false } }, year, false)
+    const pvOnly = inputs.analysisMode === 'pv-only' || (inputs.analysisMode === 'pv-bess' && !inputs.battery.enabled)
+      ? main
+      : simulateYear({ ...inputs, analysisMode: 'pv-only', battery: { ...inputs.battery, enabled: false } }, year, false)
     const pvBess = inputs.battery.enabled
-      ? simulateYear({ ...inputs, analysisMode: 'pv-bess' }, year, false)
+      ? inputs.analysisMode === 'pv-bess' ? main : simulateYear({ ...inputs, analysisMode: 'pv-bess' }, year, false)
       : pvOnly
-    const toScenario = (label: string, result: YearResult): ScenarioResult => {
+    const toScenario = (label: string, result: Pick<YearResult, 'months' | 'dischargedEnergy'>): ScenarioResult => {
       const annualBillBefore = result.months.reduce((sum, month) => sum + month.billBefore.total, 0)
       const annualBillAfter = result.months.reduce((sum, month) => sum + month.billAfter.total, 0)
       const annualSavings = result.months.reduce((sum, month) => sum + month.savings, 0)
