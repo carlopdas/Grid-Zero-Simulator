@@ -10,37 +10,14 @@ interface ComparisonChartProps {
 }
 
 export function ComparisonChart({ results }: ComparisonChartProps) {
-  const data = [
-    {
-      name: 'Cenário Original',
-      'Exportação Potencial': results.potentialExport,
-      'Aproveitada': results.selfConsumption,
-      fill: 'oklch(0.7 0.15 45)'
-    },
-    {
-      name: 'Grid Zero',
-      'Curtailed': results.curtailedEnergy,
-      'Aproveitada': results.effectivelyUsed,
-      fill: 'oklch(0.55 0.18 145)'
-    }
-  ]
-
+  // Destino da geração (item 5): uso direto + carga solar + injeção + corte + corte do inversor = geração.
   const comparisonData = [
-    {
-      category: 'Exportação Potencial',
-      valor: results.potentialExport,
-      color: 'oklch(0.7 0.15 45)'
-    },
-    {
-      category: 'Efetivamente Aproveitada',
-      valor: results.effectivelyUsed,
-      color: 'oklch(0.55 0.18 145)'
-    },
-    {
-      category: 'Curtailed (Grid Zero)',
-      valor: results.curtailedEnergy,
-      color: 'oklch(0.55 0.2 25)'
-    }
+    { category: 'Geração', valor: results.totalGenerated, color: 'oklch(0.7 0.15 45)' },
+    { category: 'Autoconsumo direto', valor: results.solarDirectConsumption, color: 'oklch(0.55 0.18 145)' },
+    { category: 'Carga solar da bateria', valor: results.solarBatteryCharge, color: 'oklch(0.6 0.15 200)' },
+    ...(results.gridExport > 0 ? [{ category: 'Injeção na rede', valor: results.gridExport, color: 'oklch(0.6 0.2 300)' }] : []),
+    { category: 'Curtailment', valor: results.curtailedEnergy, color: 'oklch(0.55 0.2 25)' },
+    ...(results.clippingLoss > 0 ? [{ category: 'Corte do inversor', valor: results.clippingLoss, color: 'oklch(0.5 0.15 25)' }] : []),
   ]
 
   return (
@@ -53,7 +30,7 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
           Comparativo de Cenários
         </CardTitle>
         <CardDescription className="text-muted-foreground">
-          Original vs Grid Zero - energia potencialmente exportada vs aproveitada
+          Autoconsumo direto + carga solar da bateria + injeção + curtailment + corte do inversor = geração
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -111,20 +88,23 @@ export function ComparisonChart({ results }: ComparisonChartProps) {
           </ResponsiveContainer>
         </div>
         
-        <div className="mt-4 grid grid-cols-3 gap-4 rounded-2xl bg-secondary p-4 backdrop-blur-sm">
+        <div className="mt-4 grid grid-cols-2 gap-4 rounded-2xl bg-secondary p-4 backdrop-blur-sm md:grid-cols-3">
           <div className="text-center">
-            <p className="text-xs text-muted-foreground">Potencial Export</p>
-            <p className="gradient-value text-lg font-semibold">{results.potentialExport.toFixed(1)} kWh</p>
+            <p className="text-xs text-muted-foreground">Geração</p>
+            <p className="gradient-value text-lg font-semibold">{results.totalGenerated.toFixed(1)} kWh</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-muted-foreground">Aproveitada</p>
-            <p className="gradient-value text-lg font-semibold">{results.effectivelyUsed.toFixed(1)} kWh</p>
+            <p className="text-xs text-muted-foreground">Autoconsumo direto + carga solar</p>
+            <p className="gradient-value text-lg font-semibold">{(results.solarDirectConsumption + results.solarBatteryCharge).toFixed(1)} kWh</p>
           </div>
           <div className="text-center">
-            <p className="text-xs text-muted-foreground">Curtailed</p>
-            <p className="text-lg font-semibold text-red-400">{results.curtailedEnergy.toFixed(1)} kWh</p>
+            <p className="text-xs text-muted-foreground">{results.gridMode === 'net-metering' ? 'Injeção na rede' : 'Curtailment'}</p>
+            <p className="text-lg font-semibold text-red-400">{(results.gridMode === 'net-metering' ? results.gridExport : results.curtailedEnergy).toFixed(1)} kWh</p>
           </div>
         </div>
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          Perdas da bateria: {results.batteryLosses.toFixed(2)} kWh · Variação armazenada: {results.storageVariationKwh >= 0 ? "+" : ""}{results.storageVariationKwh.toFixed(2)} kWh · Sobra depois da bateria: {results.potentialExport.toFixed(1)} kWh{results.clippingLoss > 0 ? ` · Corte do inversor: ${results.clippingLoss.toFixed(1)} kWh` : ''}
+        </p>
       </CardContent>
     </Card>
   )
