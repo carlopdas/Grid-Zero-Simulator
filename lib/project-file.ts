@@ -86,6 +86,8 @@ const fileSchema = z.object({
     manualMonthlyKwh: z.array(num).max(12).optional(),
     manualDailyKwh: z.array(num).max(12).optional(),
     inverterAcPowerKw: optNum, moduleDegradationFirstYear: optNum, moduleDegradationAnnual: optNum, latitude: optNum, longitude: optNum,
+    // Curva importada de um ano inteiro (item 11c): 8.760 ou 8.784 valores; outro tamanho não é usado como série.
+    importedHourlyKwh: z.array(num).max(8784).optional(), dayCurveFromUser: optBool,
   }).passthrough(),
   battery: z.object({
     enabled: optBool, capacity: optNum, chargePower: optNum, dischargePower: optNum, efficiency: optNum, initialSoc: optNum,
@@ -130,7 +132,7 @@ const FIELD_NAMES: Record<string, string> = {
   monthlyKwh: 'kWh dos meses', monthlyMode: 'modo dos 12 meses', installedPower: 'potência instalada',
   irradiance: 'irradiância', monthlyGeneration: 'geração dos meses', monthlyAverage: 'média mensal da geração',
   holidays: 'feriados', peakRate: 'tarifa de ponta', offPeakRate: 'tarifa fora de ponta', peakHours: 'horário de ponta', name: 'nome',
-  hourlyProfile: 'perfil horário', monthlyProfile: 'consumo dos meses', performanceRatio: 'PR', hourlyGeneration: 'perfil da geração',
+  hourlyProfile: 'perfil horário', monthlyProfile: 'consumo dos meses', performanceRatio: 'PR', hourlyGeneration: 'perfil da geração', importedHourlyKwh: 'curva importada do ano',
   capacity: 'capacidade', quantity: 'quantidade', chargePower: 'potência de carga', dischargePower: 'potência de descarga',
   efficiency: 'eficiência', minSoc: 'SOC mínimo', maxSoc: 'SOC máximo', enabled: 'ligado', nominalPower: 'potência nominal',
   totalInvestment: 'investimento total', annualMaintenanceCost: 'manutenção anual', annualInterestRate: 'juros',

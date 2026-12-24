@@ -23,6 +23,9 @@ function easterDate(year: number): Date {
 function dateKey(date: Date): string { return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 const fixedHoliday = (key: string, year: number) => key === '11-20' && year < 2024 ? undefined : FIXED_HOLIDAYS[key]
 
+// Ano simulado: o ano de referência da tarifa, ou o ano corrente. O motor, os avisos e a aba Fotovoltaico usam o mesmo.
+export const referenceYearOf = (tariff: Pick<TariffConfig, 'referenceYear'>) => tariff.referenceYear ?? new Date().getFullYear()
+
 export function buildYear(year: number, tariff: TariffConfig, consumption: ConsumptionProfile): DayInfo[] {
   // Os três dias móveis da ANEEL valem sempre (antes dependiam de uma chave desligada por padrão, e a chave ligada
   // tirava também a segunda de Carnaval, que a ANEEL não tira). tariff.includeMovableHolidays não é mais lido.

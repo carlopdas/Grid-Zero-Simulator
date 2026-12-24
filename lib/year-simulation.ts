@@ -1,10 +1,11 @@
 import type { AnalysisMode, DayInfo, DayResult, EconomicResults, GridMode, HourlySimulationResult, MonthAgg, ScenarioResult, SimulationInputs, SimulationResults, TariffConfig, YearResult } from './grid-zero-types'
-import { buildYear, getDayBaseLoad } from './calendar'
+import { buildYear, getDayBaseLoad, referenceYearOf } from './calendar'
 import { computeBill } from './bill'
 import { validateInputs } from './validation'
 import { generatorDispatch, generatorFuelLiters, resolveGenerator } from './generator'
 import { batteryUsableKwh } from './finance'
 import { batteryBankKwh } from './energy-flow'
+import { dayGeneration, resolveGeneration } from './generation'
 
 const inside = (hour: number, start: number, end: number) => {
   const center = hour + 0.5
@@ -141,13 +142,6 @@ export function solveStableStart(inputs: SimulationInputs, day: DayInfo, load24:
   return { soc, iterations: 10, stable: false, split }
 }
 
-function monthlyEnergy(inputs: SimulationInputs, month: number, days: DayInfo[]): number {
-  const generation = inputs.generation
-  if (generation.inputMode === 'manual') {
-    return generation.manualMode === 'daily' ? (generation.manualDailyKwh?.[month] ?? 0) * days.length : generation.manualMonthlyKwh?.[month] ?? 0
-  }
-  return generation.monthlyGeneration?.[month] ?? 0
-}
 // Partidas do gerador: horas ligadas cuja hora anterior estava desligada. O ano se repete, então a hora
 // anterior a 01/01 0h é 31/12 23h; ligado o ano inteiro conta uma partida.
 function countStarts(rows: HourlySimulationResult[]): number {
@@ -212,7 +206,7 @@ export function compensateYear(months: CreditMonthInput[], factors: CreditFactor
   return { months: result, start, unusedKwh }
 }
 
-export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.referenceYear ?? new Date().getFullYear(), includeScenarios = true): YearResult {
+export function simulateYear(inputs: SimulationInputs, year = referenceYearOf(inputs.tariff), includeScenarios = true): YearResult {
   const calendar = buildYear(year, inputs.tariff, inputs.consumption)
   const gen = resolveGenerator(inputs.generator)
   const daysInMonth = Array.from({ length: 12 }, (_, m) => calendar.filter(day => day.month === m))
@@ -222,13 +216,10 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     ? ((weekly.monthlyKwh[month] ?? 0) / (monthLoadBase[month] || 1))
     : (weekly?.monthlyFactor[month] ?? 1))
   const makeLoad = (day: DayInfo) => getDayBaseLoad(inputs.consumption, day).map(value => value * monthlyLoadScale[day.month])
-  const makeGeneration = (day: DayInfo) => {
-    const monthly = monthlyEnergy(inputs, day.month, daysInMonth[day.month])
-    const total = Math.max(0, monthly) / Math.max(1, daysInMonth[day.month].length)
-    const shape = inputs.generation.monthlyHourlyProfiles?.[day.month] ?? inputs.generation.hourlyGeneration
-    const shapeSum = shape.reduce((sum, n) => sum + Math.max(0, n), 0)
-    return Array.from({ length: 24 }, (_, hour) => shapeSum > 0 ? total * Math.max(0, shape[hour] ?? 0) / shapeSum : 0)
-  }
+  // Geração de cada dia pela conta única de lib/generation.ts (item 11c): energia do mês pelo modo escolhido e curva
+  // pelo sol do local, ou a série importada do ano hora a hora. Os totais guardados no projeto não são lidos.
+  const resolvedGeneration = resolveGeneration(inputs.generation, year)
+  const makeGeneration = (day: DayInfo) => dayGeneration(resolvedGeneration, inputs.generation, day.month, Number(day.date.slice(8, 10)), daysInMonth[day.month].length)
   // horas da janela de carga nos dias seguintes até o início da próxima ponta
   const windowHours = (day: DayInfo, before?: number) => Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, inputs.battery.chargeWindowStart ?? 21, inputs.battery.chargeWindowEnd ?? 18) && !(inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end)) && (before === undefined || h < before)).length
   const peakStartOf = (day: DayInfo) => Array.from({ length: 24 }, (_, h) => h).find(h => inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end))

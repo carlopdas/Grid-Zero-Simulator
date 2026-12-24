@@ -55,8 +55,13 @@ export interface GenerationData {
   inverterAcPowerKw?: number
   moduleDegradationFirstYear?: number
   moduleDegradationAnnual?: number
+  /** Latitude do local (graus, sul negativo). Dá a forma da curva do dia (item 11c); sem ela, -15°. */
   latitude?: number
   longitude?: number
+  /** Curva importada de um ano inteiro: kWh de cada hora a partir de 1º/1 0 h, 8.760 ou 8.784 valores (item 11c). */
+  importedHourlyKwh?: number[]
+  /** true quando a curva de um dia (hourlyGeneration) foi importada ou digitada pelo usuário (item 11c). */
+  dayCurveFromUser?: boolean
 }
 
 export interface BatteryCatalogEntry {
@@ -400,9 +405,12 @@ export const RESIDENTIAL_PROFILE = [
   0.95, 0.8, 0.6, 0.4
 ]
 
+// Dia claro no equinócio a 15° S, pela conta de lib/generation.ts (item 11c, M4): sol das 6 h às 18 h. A curva antiga
+// ia das 5 h às 20 h e gerava às 18 h e às 19 h. O motor usa a curva de cada mês pela latitude; esta é só a forma de
+// partida da curva de um dia editável.
 export const DEFAULT_SOLAR_PROFILE = [
-  0, 0, 0, 0, 0, 0.05, 0.15, 0.35, 0.55, 0.75,
-  0.9, 0.95, 1.0, 0.95, 0.85, 0.7, 0.5, 0.3, 0.1, 0.02,
+  0, 0, 0, 0, 0, 0, 0.133, 0.387, 0.615, 0.801,
+  0.932, 1, 1, 0.932, 0.801, 0.615, 0.387, 0.133, 0, 0,
   0, 0, 0, 0
 ]
 

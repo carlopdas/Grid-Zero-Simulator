@@ -3,6 +3,8 @@ import { resolveGenerator } from './generator'
 import { impliedFactorText, impliedMonthlyFactors } from './consumption'
 import { fmtNum } from './format'
 import { FINANCE_DEFAULTS } from './finance'
+import { resolveGeneration } from './generation'
+import { referenceYearOf } from './calendar'
 
 export function validateInputs(inputs: SimulationInputs, result?: Partial<YearResult>): SimWarning[] {
   const warnings: SimWarning[] = []
@@ -35,11 +37,11 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     }
   }
   if (bessOn && Math.abs((battery.minSoc ?? 0) - (100 - (battery.dod ?? 100))) > 0.5) add('dod-soc-mismatch', 'battery', 'DOD e SOC mínimo estão divergentes.', 'warning', 'dod')
-  // Geração específica com a geração dos 12 meses que o motor usa (o campo do total do ano podia estar
-  // desatualizado, como no estado inicial). No modo manual a tela diz que não se aplica.
-  const inputMode = generation.inputMode ?? (generation.mode === 'manual' ? 'imported' : 'calculated')
-  if (generation.installedPower > 0 && inputMode !== 'manual' && inputs.analysisMode !== 'load-only') {
-    const annual = (generation.monthlyGeneration ?? []).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0)
+  // Geração específica com a geração do ano que o motor usa (lib/generation.ts, item 11c), não com o total guardado.
+  // No modo manual a tela diz que não se aplica.
+  const resolvedGeneration = resolveGeneration(generation, referenceYearOf(tariff))
+  if (generation.installedPower > 0 && resolvedGeneration.source !== 'manual' && inputs.analysisMode !== 'load-only') {
+    const annual = resolvedGeneration.annualKwh
     const specific = annual / generation.installedPower
     if (Number.isFinite(specific) && (specific < 1100 || specific > 2000)) add('specific-yield', 'pv', `Geração específica ${fmtNum(specific, 0)} kWh/kWp/ano fora de 1.100–2.000.`, 'warning', 'installed')
   }
