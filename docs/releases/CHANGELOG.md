@@ -1,5 +1,25 @@
 # Histórico de alterações (versão de teste)
 
+## Item 11e do plano: sol guardado para a ponta e reserva da arbitragem (24/12/2026)
+
+Quinta parte do item 11 (achados M1 e M2). Detalhes em `docs/engineering/modelo-bess.md`.
+
+- "Guardar o sol para a ponta" (M2), opção nova da aba Bateria, desligada por padrão, sem compra da rede: nos dias
+  com ponta, a bateria só descarrega na ponta; nos dias sem ponta, descarrega sempre que a carga precisa. No caso de
+  teste de 250 kWp sem arbitragem, a ponta passa de 0 para 18.533 kWh/ano vindos da bateria, e a fatura do ano cai
+  R$ 40.169,03. A revisão achou casos em que a opção sai mais cara: sem gerador, em 12 de 120 casos aleatórios,
+  porque a bateria deixa de atender a noite e a manhã dos dias com ponta ou fica cheia e corta sol; e com gerador
+  "sempre que faltar energia". Com gerador "só na ponta", a fatura pode subir enquanto a economia total melhora, pelo
+  diesel. A aba pede para comparar com a opção desligada.
+- Reserva de emergência da arbitragem: valia mesmo com a arbitragem desligada, quando o campo nem aparece na tela,
+  e subia o SOC mínimo sem aviso. Agora só vale com a arbitragem ligada, no motor, na capacidade útil, no gráfico do
+  SOC, nos avisos e nas observações (`effectiveMinSoc`, em `lib/finance.ts`). Muda só um projeto com a arbitragem
+  desligada e a reserva acima do SOC mínimo e de 100 − DoD.
+- M1 (recarga pela rede sem usar o sol que ainda vem): uma opção para isso foi feita e reprovada três vezes na
+  revisão independente. Cada versão deixava menos energia na ponta ou encarecia a fatura numa parte dos casos
+  (a última, em 62 de 20.000 combinações aleatórias, até R$ 307/ano). Saiu da entrega e fica como limitação anotada.
+- Números: nenhum dos 266 valores da regressão mudou.
+
 ## Item 11d do plano: entradas sem efeito e fatura nova com a trava (24/12/2026)
 
 Quarta parte do item 11 (achados M5 e M10). Cada campo que a tela mostrava e o motor ignorava passou a ter um uso

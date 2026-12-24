@@ -8,7 +8,8 @@ plano de correção (23/12/2026).
 - Passo de 1 hora: kWh na hora = kW médio da hora.
 - Eficiência de ida e volta `ef`; carga e descarga usam η = √ef cada uma (energia na célula = carga × η;
   energia entregue = energia da célula × η).
-- SOC mínimo efetivo = maior entre SOC mínimo, 100 − DOD e a reserva da arbitragem.
+- SOC mínimo efetivo = maior entre SOC mínimo, 100 − DOD e a reserva da arbitragem (`effectiveMinSoc`, em
+  `lib/finance.ts`). A reserva só conta com a arbitragem ligada, porque o campo só aparece nessa seção (item 11e).
 - A energia guardada é separada por origem (solar e rede), e essa separação passa de um dia para o
   outro. A descarga na ponta sai das duas origens na proporção do que está guardado; fora da ponta,
   sai primeiro a energia solar.
@@ -60,11 +61,39 @@ O ano se repete: depois de 31/12, a recarga mira a primeira ponta de janeiro. O 
 usa a mesma conta.
 
 Limitações conhecidas (item 11):
-- A recarga não usa a previsão de sol do próprio dia para comprar menos (M1).
+- A recarga pela rede não usa o sol que ainda vem antes da ponta e pode encher a bateria com energia da rede que o
+  sol daria de graça (M1). No item 11e, uma opção para isso ("descontar o sol previsto") foi feita e reprovada três
+  vezes na revisão independente: cada versão deixava menos energia na ponta ou encarecia a fatura numa parte dos
+  casos (a última, em 62 de 20.000 combinações aleatórias, até R$ 307/ano), porque comprar da rede mais cedo tira do
+  sol da manhã a parte que ele cobriria sozinho e a sobra guardada corta sol depois. Saiu da entrega; fica como
+  limitação.
 - "Otimização Automática" não descarrega o sol guardado em dias sem ponta, mesmo quando a bateria cheia
   obriga a cortar sol no dia seguinte; na revisão do item 2, descarregar a parte solar nesses dias deu
   cerca de R$ 2.000/ano a mais no caso de teste.
 - Ponta que atravessa a meia-noite não é suportada.
+
+## Opção do item 11e (desligada por padrão)
+
+"Guardar o sol para a ponta" (`solarForPeak`, M2). Só sem compra da rede (arbitragem desligada ou "Apenas
+Autoconsumo Solar") e com tarifa ligada. Nos dias com ponta, a bateria só descarrega na ponta; nos dias sem ponta,
+descarrega sempre que a carga precisa. Comparada com descarregar só na ponta também nos dias sem ponta (a regra da
+auditoria) e com descarregar a partir do início da ponta até o fim do dia, foi a regra de fatura mais baixa nos dois
+casos de teste. Pode sair mais cara que a opção desligada, e por isso a aba pede para comparar (revisão do item 11e):
+- sem gerador, em 12 de 120 casos aleatórios a fatura subiu, porque a bateria deixa de atender a noite e a manhã
+  dos dias com ponta, e a compra fora da ponta e a demanda medida sobem (por exemplo, 600 kWp com bateria de
+  500 kWh e PCS de 200 kW: +R$ 44.822/ano), ou porque ela fica cheia guardando para a ponta e corta mais sol;
+- com gerador "sempre que faltar energia", o gerador cobre fora da ponta o que a bateria guarda;
+- com gerador "só na ponta", a fatura sobe (R$ 6.733,50/ano no caso de 150 kWp), mas o diesel cai mais, e a
+  economia total melhora (R$ 13.568,55/ano): é preciso olhar a economia, não só a fatura.
+
+Casos de teste (fixture dos testes, ano 2026, Grid Zero, sem arbitragem), fatura do ano:
+
+| Caso | Sem a opção | Com a opção |
+|---|---|---|
+| FV 250 kWp + bateria 260 kWh | R$ 271.400,63 | R$ 231.231,60 |
+| FV 150 kWp + bateria 260 kWh | R$ 333.677,47 | R$ 309.716,99 |
+
+No caso de 250 kWp, a descarga na ponta vai de 0 para 18.532,9 kWh/ano.
 
 ## Falta de recarga
 
