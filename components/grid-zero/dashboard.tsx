@@ -380,6 +380,7 @@ export function GridZeroDashboard() {
                 initialSocCalculated={results.days?.[0]?.startSoc}
                 socIterations={results.days?.[0]?.iterations}
                 life={batteryLife(battery, resolveInvestment(investment), results.scenarios?.pvBess.dischargedKwh ?? results.dischargedEnergy ?? 0)}
+                peakHours={tariff.peakHours}
               />
               <GeneratorInputs 
                 generator={generator} 

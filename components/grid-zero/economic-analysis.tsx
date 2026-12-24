@@ -156,7 +156,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </p>
                 <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
                   <div>
-                    <span className="text-muted-foreground">Fatura atual:</span>
+                    <span className="text-muted-foreground">Fatura informada:</span>
                     <p className="font-semibold text-foreground">R$ {economic.currentMonthlyBill.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
                   </div>
                   <div>
@@ -178,7 +178,7 @@ export function EconomicAnalysis({ results, tariff, analysisMode }: EconomicAnal
                 </div>
                 {economic.savingsCapApplied && (
                   <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
-                    A economia bruta foi limitada à fatura atual menos o custo fixo mínimo informado.
+                    A economia bruta foi limitada à fatura informada menos o custo fixo mínimo informado. A parte cortada volta para a fatura nova, como ajuste da trava: a fatura sem o sistema (cartão Fatura atual) menos a fatura nova dá a economia na fatura.
                   </p>
                 )}
               </div>

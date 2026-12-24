@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { TariffConfig, GDType, GridMode, ConsumptionProfile, MonthAgg } from "@/lib/grid-zero-types"
-import { fioBSharePercent, lawFioBSharePercent } from "@/lib/bill"
+import { TariffConfig, GDType, GridMode, ConsumptionProfile, MonthAgg, MONTH_NAMES } from "@/lib/grid-zero-types"
+import { fioBSharePercent, lawFioBSharePercent, postoConsumptionCheck, POSTO_CHECK_TOLERANCE_PERCENT } from "@/lib/bill"
 import { fmtNum } from "@/lib/format"
 import { buildYear } from "@/lib/calendar"
 import { Button } from "@/components/ui/button"
@@ -51,6 +51,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
   const minimumMonthlyBillCost = tariff.minimumMonthlyBillCost ?? 0
   const monthlySavingsCeiling = Math.max(0, tariff.currentMonthlyBill - minimumMonthlyBillCost)
   const referenceMonth = tariff.billReferenceMonth == null ? null : months[tariff.billReferenceMonth - 1]
+  const postoCheck = postoConsumptionCheck(tariff, months)
   const estimatedBill = referenceMonth?.billBefore.total ?? (months.length ? months.reduce((sum, month) => sum + month.billBefore.total, 0) / months.length : null)
   const billDifference = estimatedBill !== null && tariff.currentMonthlyBill > 0 ? (estimatedBill - tariff.currentMonthlyBill) / tariff.currentMonthlyBill * 100 : null
   const handleToggle = (enabled: boolean) => {
@@ -167,7 +168,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
 
           {/* Consumption by Time Period */}
           <div className="space-y-4 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-900/20 p-4">
-            <Label className="text-base font-semibold text-foreground">Consumo por Posto Tarifario (Opcional)</Label>
+            <Label className="text-base font-semibold text-foreground">Consumo por posto na fatura (opcional, para conferir a carga)</Label>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="peakConsumption">Consumo Ponta (kWh/mes)</Label>
@@ -197,6 +198,16 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             <p className="text-xs text-muted-foreground">
               Total informado: {((tariff.monthlyPeakConsumption || 0) + (tariff.monthlyOffPeakConsumption || 0)).toLocaleString()} kWh/mes
             </p>
+            {/* Item 11d: estes dois campos não entram na simulação; a tela compara com a carga simulada. */}
+            <p className="text-xs text-muted-foreground">
+              Estes valores não mudam a simulação: servem para conferir se a carga da aba Consumo bate com a fatura.
+              {postoCheck && ` Carga simulada ${postoCheck.basis === 'reference' && postoCheck.month !== undefined ? `em ${MONTH_NAMES[postoCheck.month]}` : 'na média dos meses'}: ${fmtNum(postoCheck.simulatedPeak, 0)} kWh na ponta e ${fmtNum(postoCheck.simulatedOffPeak, 0)} kWh fora da ponta.`}
+            </p>
+            {postoCheck && ([['na ponta', postoCheck.peakDiffPercent], ['fora da ponta', postoCheck.offPeakDiffPercent]] as const).map(([posto, diff]) => diff !== null && Math.abs(diff) > POSTO_CHECK_TOLERANCE_PERCENT && (
+              <p key={posto} className="text-xs text-amber-600 dark:text-amber-400">
+                {`A carga simulada ${posto} fica ${fmtNum(Math.abs(diff), 0)}% ${diff > 0 ? 'acima' : 'abaixo'} da fatura: confira o perfil de carga na aba Consumo.`}
+              </p>
+            ))}
           </div>
 
           {/* Peak/Off-Peak Rates - REQUIRED */}
@@ -364,33 +375,8 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
             </p>
           </div>
 
-          {/* TE and TUSD (optional detail) */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="te">TE - Tarifa de Energia (R$/kWh)</Label>
-              <Input
-                id="te"
-                type="number"
-                min={0}
-                step={0.01}
-                value={tariff.te || ''}
-                onChange={(e) => onChange({ ...tariff, te: readNumber(e.target.value) })}
-                placeholder="0.45"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tusd">TUSD (R$/kWh)</Label>
-              <Input
-                id="tusd"
-                type="number"
-                min={0}
-                step={0.01}
-                value={tariff.tusd || ''}
-                onChange={(e) => onChange({ ...tariff, tusd: readNumber(e.target.value) })}
-                placeholder="0.40"
-              />
-            </div>
-          </div>
+          {/* Item 11d: os campos TE e TUSD saíram; não entravam no cálculo. A energia usa as tarifas de ponta e fora
+              ponta acima, e o crédito de um posto no outro usa a TE de cada posto, na parte de injeção. */}
 
           {/* Operação com a rede e Lei 14.300/2022 (item 5) */}
           <div className="space-y-4 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-900/20 p-4">

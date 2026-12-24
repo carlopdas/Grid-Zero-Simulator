@@ -27,9 +27,13 @@ interface BatteryInputsProps {
   socIterations?: number
   /** Vida da bateria calculada pelo fluxo de caixa (lib/finance.ts): a mesma troca que entra na análise de investimento. */
   life?: BatteryLife
+  /** Ponta da aba Tarifa: a descarga com compra da rede segue esse horário (item 11d). */
+  peakHours?: { start: number; end: number }
 }
 
-export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, life }: BatteryInputsProps) {
+export function BatteryInputs({ battery, onChange, initialSocCalculated, socIterations = 0, life, peakHours }: BatteryInputsProps) {
+  const hourText = (hour: number) => Number.isInteger(hour) ? `${hour}h` : `${Math.floor(hour)}h${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
+  const peakText = peakHours ? `${hourText(peakHours.start)} às ${hourText(peakHours.end)}` : 'horário da ponta'
   const minimumEffectiveSoc = Math.max(battery.minSoc ?? 0, 100 - (battery.dod ?? 100), battery.arbitrageMinSoc ?? 0)
   // Pelo menos 1 unidade, como o motor (item 11).
   const totalCapacity = battery.capacity * Math.max(1, battery.quantity ?? 1)
@@ -449,6 +453,8 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
               <div className="space-y-2"><Label htmlFor="endOfLifeCapacity">Capacidade no fim da vida (%)</Label><Input id="endOfLifeCapacity" type="number" min={1} max={100} value={battery.endOfLifeCapacity ?? 70} onChange={(event) => onChange({ ...battery, endOfLifeCapacity: readNumber(event.target.value, { max: 100 }) })} /></div>
               <div className="space-y-2"><Label htmlFor="cRate">C-rate</Label><Input id="cRate" type="number" min={0} step="0.1" value={battery.cRate ?? 0.5} onChange={(event) => onChange({ ...battery, cRate: readNumber(event.target.value) })} /></div>
             </div>
+            {/* Item 11d: garantia e C-rate não entram no cálculo; o texto diz para que servem. */}
+            <p className="text-xs text-muted-foreground">Garantia (anos) e C-rate são dados do fabricante. A troca da bateria segue os ciclos garantidos e o modo de troca, e a simulação usa as potências de carga e de descarga informadas; o C-rate só serve para conferir essas potências.</p>
             <div className="flex flex-wrap items-center justify-between gap-3"><Label>Modo de troca</Label><ToggleGroup type="single" value={battery.replacementMode ?? 'cycles'} onValueChange={(value) => value && onChange({ ...battery, replacementMode: value as 'cycles' | 'fixed' })} aria-label="Modo de troca da bateria"><ToggleGroupItem value="cycles" aria-pressed={(battery.replacementMode ?? 'cycles') === 'cycles'}>Por ciclos</ToggleGroupItem><ToggleGroupItem value="fixed" aria-pressed={battery.replacementMode === 'fixed'}>Intervalo fixo</ToggleGroupItem></ToggleGroup></div>
             <div className="rounded-lg bg-secondary p-3 text-sm">Ciclos/ano estimados: {life && usefulEnergy > 0 ? fmtNum(life.cyclesPerYear, 1) : '—'} · perda: {life && usefulEnergy > 0 ? fmtNum(life.lossPercentPerYear, 2) : '—'}%/ano · vida: {life ? `${fmtNum(life.lifeYears, 1)} anos (${life.limitedBy === 'cycles' ? 'pelos ciclos garantidos' : life.limitedBy === 'fixed' ? 'intervalo fixo, na aba Econômico' : 'pela vida máxima, na aba Econômico'})` : '—'}. Os anos de troca e o valor residual estão na análise de investimento.</div>
           </section>
@@ -591,34 +597,11 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                     </div>
                   </div>
                   
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="dischargeWindowStart">Inicio Descarga (Ponta)</Label>
-                      <Input
-                        id="dischargeWindowStart"
-                        type="number"
-                        min={0}
-                        max={24}
-                        step={0.5}
-                        value={battery.dischargeWindowStart ?? 18}
-                        onChange={(e) => onChange({ ...battery, dischargeWindowStart: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="18"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="dischargeWindowEnd">Fim Descarga</Label>
-                      <Input
-                        id="dischargeWindowEnd"
-                        type="number"
-                        min={0}
-                        max={24}
-                        step={0.5}
-                        value={battery.dischargeWindowEnd ?? 21}
-                        onChange={(e) => onChange({ ...battery, dischargeWindowEnd: readNumber(e.target.value, { max: 24 }) })}
-                        placeholder="21"
-                      />
-                    </div>
-                  </div>
+                  {/* Item 11d: a janela de descarga não entrava no motor, que descarrega na ponta da tarifa. Os campos saíram;
+                      fica dito qual horário vale. */}
+                  <p className="text-sm text-muted-foreground">
+                    Descarga: na ponta da aba Tarifa ({peakText}, nos dias úteis). Em Apenas Autoconsumo Solar, a bateria descarrega sempre que a carga precisa.
+                  </p>
                   
                   <div className="space-y-2">
                     <Label htmlFor="targetSocAtPeakStart">SOC Alvo no Inicio da Ponta (%)</Label>
@@ -633,7 +616,7 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                       placeholder="95"
                     />
                     <p className="text-xs text-muted-foreground">
-                      A bateria tentara atingir este SOC antes do inicio da janela de descarga
+                      A bateria tenta chegar a este SOC antes do início da ponta.
                     </p>
                   </div>
                 </div>
@@ -659,9 +642,9 @@ export function BatteryInputs({ battery, onChange, initialSocCalculated, socIter
                 <div className="rounded-lg bg-secondary p-3 text-xs text-muted-foreground">
                   <p className="font-medium text-foreground mb-2">Como funciona:</p>
                   <ul className="space-y-1 list-disc list-inside">
-                    <li><strong>Janela de Carga ({battery.chargeWindowStart ?? 21}h - {battery.chargeWindowEnd ?? 18}h):</strong> Bateria CARREGA da rede (tarifa baixa)</li>
-                    <li><strong>Janela de Descarga ({battery.dischargeWindowStart ?? 18}h - {battery.dischargeWindowEnd ?? 21}h):</strong> Bateria DESCARREGA (evita tarifa alta)</li>
-                    <li><strong>Solar:</strong> Sempre armazenado quando excede consumo</li>
+                    <li><strong>Janela de carga ({hourText(battery.chargeWindowStart ?? 21)} às {hourText(battery.chargeWindowEnd ?? 18)}):</strong> a bateria carrega da rede fora da ponta, exceto em Apenas Autoconsumo Solar.</li>
+                    <li><strong>Ponta ({peakText}, dias úteis):</strong> a bateria descarrega e evita a tarifa de ponta.</li>
+                    <li><strong>Solar:</strong> a sobra é guardada na bateria, exceto em Apenas Arbitragem.</li>
                   </ul>
                 </div>
               </div>

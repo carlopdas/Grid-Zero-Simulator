@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react"
 import Papa from "papaparse"
 import { readNumber } from "@/lib/number-input"
 import { averageDayCurve, daysInMonths, DEFAULT_LATITUDE, parseGenerationRows, parseLatitude, resolveGeneration, withGenerationTotals } from "@/lib/generation"
+import { isOldExcel, isXlsx, readXlsxRecords } from "@/lib/spreadsheet"
 
 interface GenerationInputsProps {
   generation: GenerationData
@@ -115,31 +116,44 @@ export function GenerationInputs({ generation, onChange, referenceYear }: Genera
   // Curva importada (item 11c, M6). Com o ano inteiro no arquivo (8.760 ou 8.784 horas, com data ou em ordem a partir
   // de 1º/1 0 h), a série é usada hora a hora. Com menos horas, vira a curva média de um dia, como antes, e a tela diz isso.
   const [importNote, setImportNote] = useState<string | null>(null)
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
-
-    Papa.parse<Record<string, string>>(file, {
-      header: true,
-      complete: (results) => {
-        const parsed = parseGenerationRows(results.data)
-        if (parsed.repeatedHours) {
-          setImportNote('O arquivo tem mais de uma linha para a mesma hora, ou horas quebradas em minutos (dados de 15 minutos, por exemplo). Nada foi importado: use um valor por hora, em kWh.')
-          return
-        }
-        if (parsed.series) {
-          const series = parsed.series
-          const days = series.length / 24
-          const averageDay = Array.from({ length: 24 }, (_, hour) => Array.from({ length: days }, (_, d) => series[d * 24 + hour]).reduce((a, b) => a + b, 0) / days)
-          setImportNote(`Ano inteiro importado: ${series.length.toLocaleString('pt-BR')} horas, usadas hora a hora.`)
-          commit({ ...generation, mode: 'manual', inputMode: 'imported', importedHourlyKwh: series, hourlyGeneration: averageDay, dayCurveFromUser: true })
-          return
-        }
-        setImportNote(parsed.rows > 0 ? `${parsed.rows.toLocaleString('pt-BR')} linhas importadas: sem o ano inteiro, o simulador usa a média de cada hora como a curva de todos os dias.` : 'Nenhuma linha com hora e geração foi encontrada no arquivo.')
-        if (parsed.rows === 0) return
-        commit({ ...generation, mode: 'manual', inputMode: 'imported', hourlyGeneration: parsed.averageDay, dayCurveFromUser: true, importedHourlyKwh: undefined })
+    // Mesmo arquivo de novo também dispara a importação.
+    event.target.value = ''
+    const acceptRows = (data: Record<string, string>[]) => {
+      const parsed = parseGenerationRows(data)
+      if (parsed.repeatedHours) {
+        setImportNote('O arquivo tem mais de uma linha para a mesma hora, ou horas quebradas em minutos (dados de 15 minutos, por exemplo). Nada foi importado: use um valor por hora, em kWh.')
+        return
       }
-    })
+      if (parsed.series) {
+        const series = parsed.series
+        const days = series.length / 24
+        const averageDay = Array.from({ length: 24 }, (_, hour) => Array.from({ length: days }, (_, d) => series[d * 24 + hour]).reduce((a, b) => a + b, 0) / days)
+        setImportNote(`Ano inteiro importado: ${series.length.toLocaleString('pt-BR')} horas, usadas hora a hora.`)
+        commit({ ...generation, mode: 'manual', inputMode: 'imported', importedHourlyKwh: series, hourlyGeneration: averageDay, dayCurveFromUser: true })
+        return
+      }
+      setImportNote(parsed.rows > 0 ? `${parsed.rows.toLocaleString('pt-BR')} linhas importadas: sem o ano inteiro, o simulador usa a média de cada hora como a curva de todos os dias.` : 'Nenhuma linha com hora e geração foi encontrada no arquivo.')
+      if (parsed.rows === 0) return
+      commit({ ...generation, mode: 'manual', inputMode: 'imported', hourlyGeneration: parsed.averageDay, dayCurveFromUser: true, importedHourlyKwh: undefined })
+    }
+    // Item 11d: o botão aceitava .xlsx mas só lia CSV. Agora a primeira aba da planilha é lida (lib/spreadsheet.ts),
+    // com as mesmas colunas do CSV; células de data e hora do Excel valem como data e hora.
+    if (isOldExcel(file.name)) {
+      setImportNote('Arquivos .xls (Excel 97-2003) não são lidos: salve a planilha como .xlsx ou .csv.')
+      return
+    }
+    if (isXlsx(file.name)) {
+      try {
+        acceptRows(await readXlsxRecords(await file.arrayBuffer()))
+      } catch {
+        setImportNote('Não foi possível ler a planilha. Use a primeira aba, com as colunas hora e geração (kWh), e data para o ano inteiro.')
+      }
+      return
+    }
+    Papa.parse<Record<string, string>>(file, { header: true, complete: (results) => acceptRows(results.data) })
   }
 
   return (

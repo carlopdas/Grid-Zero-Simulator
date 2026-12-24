@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ConsumptionProfile, LoadProfileDef, MONTH_NAMES, RESIDENTIAL_PROFILE, COMMERCIAL_PROFILE, INDUSTRIAL_PROFILE, Weekday } from "@/lib/grid-zero-types"
 import { SimulationResults, WeeklyConsumption } from "@/lib/grid-zero-types"
 import { consumptionTotals, fallbackWeekly, impliedFactorText, switchMonthlyMode } from "@/lib/consumption"
+import { isOldExcel, isXlsx, readXlsxRecords } from "@/lib/spreadsheet"
 import { Upload, Zap, Copy, Plus, Trash2, Pencil, Info } from "lucide-react"
 
 interface ConsumptionInputsProps {
@@ -108,21 +109,11 @@ export function ConsumptionInputs({ consumption, onChange, results, referenceYea
       updateWeekly({ ...weekly, profiles: weekly.profiles.map((item) => item.id === activeProfile.id ? { ...item, hourly: values } : item) })
     }
     try {
-      if (/\.xlsx?$/i.test(file.name)) {
-        const ExcelJS = await import('exceljs')
-        const workbook = new ExcelJS.Workbook()
-        await workbook.xlsx.load(await file.arrayBuffer())
-        const sheet = workbook.worksheets[0]
-        if (!sheet) throw new Error('A planilha não contém abas')
-        const headers = (sheet.getRow(1).values as (string | number | null)[]).slice(1).map((value) => String(value ?? '').trim())
-        const rows: Record<string, unknown>[] = []
-        sheet.eachRow((row, rowNumber) => {
-          if (rowNumber === 1) return
-          const values = row.values as (string | number | null)[]
-          rows.push(Object.fromEntries(headers.map((header, index) => [header, values[index + 1] ?? ''])))
-        })
-        acceptRows(rows)
-      } else {
+      // Item 11d: a leitura do .xlsx é a mesma da curva FV (lib/spreadsheet.ts), que também entende células de hora.
+      // O .xls antigo não é lido; antes o botão o aceitava e dava erro.
+      if (isOldExcel(file.name)) setImportError('Arquivos .xls (Excel 97-2003) não são lidos: salve a planilha como .xlsx ou .csv.')
+      else if (isXlsx(file.name)) acceptRows(await readXlsxRecords(await file.arrayBuffer()))
+      else {
         Papa.parse<Record<string, unknown>>(file, { header: true, skipEmptyLines: true, complete: (parsed) => acceptRows(parsed.data) })
       }
     } catch { setImportError('Não foi possível ler o arquivo. Use colunas hora e kW.') }
@@ -174,7 +165,7 @@ export function ConsumptionInputs({ consumption, onChange, results, referenceYea
               <p className="text-sm font-medium text-muted-foreground">Potência horária (kW)</p>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 24 }, (_, hour) => <div key={hour} className="flex flex-col gap-1"><Label htmlFor={`load-hour-${hour}`} className="text-xs text-muted-foreground">{String(hour).padStart(2, '0')}:00</Label><Input id={`load-hour-${hour}`} type="number" min={0} step="0.1" value={activeProfile?.hourly[hour] ?? 0} disabled={!activeProfile} onChange={(event) => updateProfile(hour, normalizeDecimal(event.target.value))} className="h-9" /></div>)}</div>
               <div className="flex flex-wrap items-end gap-2"><div className="space-y-1"><Label htmlFor="preset-kwh-day">Escalar preset para kWh/dia</Label><Input id="preset-kwh-day" type="number" min={0} value={kwhPerDay} onChange={(event) => setKwhPerDay(normalizeDecimal(event.target.value))} className="w-36" /></div><Button type="button" variant="outline" onClick={() => applyPreset(COMMERCIAL_PROFILE)}>Comercial</Button><Button type="button" variant="outline" onClick={() => applyPreset(INDUSTRIAL_PROFILE)}>Industrial</Button><Button type="button" variant="outline" onClick={() => applyPreset(RESIDENTIAL_PROFILE)}>Residencial</Button></div>
-              <div className="flex flex-wrap items-center gap-2"><input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" onChange={(event) => importFile(event.target.files?.[0])} className="sr-only" aria-label="Selecionar arquivo CSV ou Excel" /><Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}><Upload data-icon="inline-start" />Importar Excel/CSV</Button>{importError && <p role="alert" className="text-sm text-amber-700">{importError}</p>}</div>
+              <div className="flex flex-wrap items-center gap-2"><input ref={fileInputRef} type="file" accept=".csv,.xlsx" onChange={(event) => importFile(event.target.files?.[0])} className="sr-only" aria-label="Selecionar arquivo CSV ou Excel" /><Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}><Upload data-icon="inline-start" />Importar Excel/CSV</Button>{importError && <p role="alert" className="text-sm text-amber-700">{importError}</p>}</div>
             </div>
             <div className="flex flex-col gap-2"><p className="text-sm font-medium text-muted-foreground">Prévia do perfil · 24 horas</p><div className="h-64 w-full"><ResponsiveContainer width="100%" height="100%"><AreaChart data={(activeProfile?.hourly ?? []).map((kw, hour) => ({ hour: `${String(hour).padStart(2, '0')}:00`, kw }))}><CartesianGrid strokeDasharray="3 3" className="stroke-border/30" /><XAxis dataKey="hour" tick={{ fontSize: 10 }} /><YAxis unit=" kW" tick={{ fontSize: 10 }} /><Tooltip /><Area type="monotone" dataKey="kw" name="Carga" stroke="var(--chart-load)" fill="var(--chart-load)" fillOpacity={0.2} /></AreaChart></ResponsiveContainer></div></div>
           </div>
