@@ -44,7 +44,7 @@ import {
   AnalysisMode,
   InvestmentConfig,
 } from "@/lib/grid-zero-types"
-import { generateSyntheticProfile, simulateYear } from "@/lib/simulation-engine"
+import { simulateYear, withSyntheticProfile } from "@/lib/simulation-engine"
 import { batteryLife, effectiveMinSoc, resolveInvestment } from "@/lib/finance"
 import { referenceYearOf } from "@/lib/calendar"
 import { batteryBankKwh } from "@/lib/energy-flow"
@@ -165,7 +165,7 @@ export function GridZeroDashboard() {
   const handleProjectLoad = (project: Project) => {
     setProjectId(project.id)
     setProjectName(project.name)
-    setConsumption(project.consumption)
+    setConsumption(withSyntheticProfile(project.consumption))
     setGeneration(project.generation)
     setBattery(project.battery)
     setGenerator(project.generator)
@@ -230,20 +230,9 @@ export function GridZeroDashboard() {
     }
   }, [runSimulation])
 
-  useEffect(() => {
-    if (consumption.type !== 'personalizado' && consumption.mode === 'daily') {
-      const newProfile = generateSyntheticProfile(consumption.type, consumption.dailyConsumption)
-      setConsumption(prev => ({ ...prev, hourlyProfile: newProfile }))
-    }
-  }, [consumption.type, consumption.dailyConsumption, consumption.mode])
-
+  // O perfil sintético é refeito aqui, ao mudar ou abrir o consumo, numa atualização só (item 13f).
   const handleConsumptionChange = (newConsumption: ConsumptionProfile) => {
-    if (newConsumption.type !== 'personalizado' && newConsumption.mode === 'daily') {
-      const newProfile = generateSyntheticProfile(newConsumption.type, newConsumption.dailyConsumption)
-      setConsumption({ ...newConsumption, hourlyProfile: newProfile })
-    } else {
-      setConsumption(newConsumption)
-    }
+    setConsumption(withSyntheticProfile(newConsumption))
   }
 
   return (
@@ -255,21 +244,24 @@ export function GridZeroDashboard() {
         transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
         className="glass-header sticky top-0 z-50"
       >
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <div className="flex items-center gap-3">
+        {/* Item 13f: antes, tudo numa linha só pedia cerca de 1.090 px de conteúdo e não cabia em nenhuma janela abaixo
+            de 1.280 px (o container fica em 1.024 px de 1.024 a 1.279). Agora, abaixo de 1.280 px (xl), título, Simular
+            e tema ficam na primeira linha e o projeto na segunda; a partir daí, uma linha só. */}
+        <div className="container mx-auto flex min-h-16 flex-wrap items-center justify-end gap-x-3 gap-y-2 px-4 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <motion.div 
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-100 dark:bg-green-900/30"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
               <BatteryCharging className="h-5 w-5 text-green-600 dark:text-green-400" />
             </motion.div>
-            <div>
-              <h1 className="text-lg font-semibold text-foreground">Grid-Zero Sizing Platform</h1>
-              <p className="text-sm text-muted-foreground font-normal">Dimensionamento Técnico e Econômico</p>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">Grid-Zero Sizing Platform</h1>
+              <p className="hidden truncate text-sm font-normal text-muted-foreground sm:block">Dimensionamento Técnico e Econômico</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="order-last w-full xl:order-none xl:w-auto">
             <ProjectManager
               projectName={projectName}
               projectId={projectId}
@@ -285,15 +277,18 @@ export function GridZeroDashboard() {
               windowClipping={windowClipping}
               investment={investment}
             />
+          </div>
+          <div className="flex shrink-0 items-center gap-2 xl:order-last">
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Button
                 className={`btn-gradient rounded-xl transition-all ${isSimulating ? 'animate-pulse' : ''}`}
                 size="sm"
                 onClick={runSimulation}
                 disabled={isSimulating}
+                aria-label="Simular"
               >
-                <RefreshCw className={`mr-2 h-4 w-4 ${isSimulating ? 'animate-spin' : ''}`} />
-                Simular
+                <RefreshCw className={`h-4 w-4 sm:mr-2 ${isSimulating ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Simular</span>
               </Button>
             </motion.div>
             <ThemeToggle />

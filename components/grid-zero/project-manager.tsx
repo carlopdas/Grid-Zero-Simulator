@@ -180,7 +180,8 @@ export function ProjectManager({
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    // Libera o endereço depois que o download começou (item 13f, como na planilha do Excel).
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
     toast.success("Projeto exportado com sucesso!")
   }
 
@@ -222,22 +223,23 @@ export function ProjectManager({
   }
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Project Name Input */}
-      <div className="flex items-center gap-2">
-        <FileText className="h-4 w-4 text-muted-foreground" />
+    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+      {/* Project Name Input: no celular ocupa o espaço que sobra da linha (item 13f). */}
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+        <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
         <Input
           value={projectName}
           onChange={(e) => onProjectNameChange(e.target.value)}
           placeholder="Nome do Projeto"
-          className="h-8 w-40 text-sm"
+          aria-label="Nome do projeto"
+          className="h-8 w-full min-w-0 text-sm sm:w-40"
         />
       </div>
 
       {/* Save Button */}
       <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
         <DialogTrigger asChild>
-          <Button variant="outline" size="sm" className="h-8 gap-1">
+          <Button variant="outline" size="sm" className="h-8 gap-1" aria-label="Salvar projeto">
             <Save className="h-3 w-3" />
             <span className="hidden sm:inline">Salvar</span>
           </Button>
@@ -275,7 +277,7 @@ export function ProjectManager({
       {/* Load Projects Dropdown */}
       <DropdownMenu open={loadDialogOpen} onOpenChange={setLoadDialogOpen}>
         <DropdownMenuTrigger asChild>
-          <Button ref={openButtonRef} variant="outline" size="sm" className="h-8 gap-1">
+          <Button ref={openButtonRef} variant="outline" size="sm" className="h-8 gap-1" aria-label="Abrir projeto salvo">
             <FolderOpen className="h-3 w-3" />
             <span className="hidden sm:inline">Abrir</span>
             <ChevronDown className="h-3 w-3" />
@@ -345,7 +347,7 @@ export function ProjectManager({
       </AlertDialog>
 
       {/* Export Button */}
-      <Button variant="outline" size="sm" className="h-8 gap-1" onClick={handleExport}>
+      <Button variant="outline" size="sm" className="h-8 gap-1" onClick={handleExport} aria-label="Exportar projeto">
         <Download className="h-3 w-3" />
         <span className="hidden sm:inline">Exportar</span>
       </Button>
@@ -363,6 +365,7 @@ export function ProjectManager({
         size="sm" 
         className="h-8 gap-1" 
         onClick={() => fileInputRef.current?.click()}
+        aria-label="Importar projeto"
       >
         <Upload className="h-3 w-3" />
         <span className="hidden sm:inline">Importar</span>

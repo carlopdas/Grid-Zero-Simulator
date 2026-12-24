@@ -17,7 +17,7 @@ export function ThemeToggle() {
     return (
       <Button variant="ghost" size="icon" className="h-9 w-9">
         <Sun className="h-4 w-4" />
-        <span className="sr-only">Toggle theme</span>
+        <span className="sr-only">Mudar o tema</span>
       </Button>
     )
   }
@@ -34,7 +34,7 @@ export function ThemeToggle() {
       ) : (
         <Moon className="h-4 w-4" />
       )}
-      <span className="sr-only">Toggle theme</span>
+      <span className="sr-only">{theme === 'dark' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}</span>
     </Button>
   )
 }

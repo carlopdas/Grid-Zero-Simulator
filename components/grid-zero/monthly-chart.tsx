@@ -16,7 +16,7 @@ import {
   Legend
 } from "recharts"
 import { Calendar } from "lucide-react"
-import { fmtFixed } from "@/lib/format"
+import { fmtFixed, fmtKwh } from "@/lib/format"
 
 interface MonthlyChartProps {
   results: SimulationResults
@@ -101,7 +101,7 @@ export function MonthlyChart({ results, monthlyConsumption, generation, simulati
                   color: 'var(--card-foreground)'
                 }}
                 labelStyle={{ fontWeight: 600 }}
-                formatter={(value: number) => [`${value.toLocaleString()} kWh`]}
+                formatter={(value: number, name: string) => [fmtKwh(value), name]}
               />
               <Legend wrapperStyle={{ paddingTop: '20px' }} />
               
