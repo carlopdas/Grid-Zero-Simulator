@@ -192,6 +192,7 @@ export interface TariffConfig {
   businessDaysPerMonth?: number
   referenceYear?: number
   holidays?: string[]
+  /** Não é mais lido (item 11b): a terça de Carnaval, a Sexta-feira da Paixão e o Corpus Christi ficam sempre fora da ponta, como manda a ANEEL. Fica só para abrir projetos antigos. */
   includeMovableHolidays?: boolean
   cipMonthly?: number
   otherFixedMonthly?: number

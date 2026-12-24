@@ -57,10 +57,11 @@ export const defaultBattery: BatteryConfig = {
   arbitrageMinSoc: 10,
   arbitrageStrategy: 'auto_optimization',
   arbitrageDailyLimit: 0,
-  chargeWindowStart: 21.5,
-  chargeWindowEnd: 17.5,
-  dischargeWindowStart: 17.5,
-  dischargeWindowEnd: 21.5,
+  // Janelas alinhadas à ponta padrão de 3 h, 18 h às 21 h (item 11b).
+  chargeWindowStart: 21,
+  chargeWindowEnd: 18,
+  dischargeWindowStart: 18,
+  dischargeWindowEnd: 21,
   targetSocAtPeakStart: 95,
   costPerKwh: 1500
 }
@@ -79,7 +80,8 @@ export const defaultTariff: TariffConfig = {
   offPeakRate: 0.53,
   contractedDemand: 0,
   demandRate: 25,
-  peakHours: { start: 17.5, end: 21.5 },
+  // REN ANEEL 1.000/2021: 3 horas consecutivas definidas pela distribuidora. 18 h às 21 h é só o ponto de partida.
+  peakHours: { start: 18, end: 21 },
   monthlyPeakConsumption: 0,
   monthlyOffPeakConsumption: 0,
   currentMonthlyBill: 0,

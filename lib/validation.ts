@@ -64,6 +64,11 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     if (lost > 0) add('monthly-kwh-without-profile', 'consumption', `Há kWh informados em meses sem nenhum perfil de carga (${lost.toLocaleString('pt-BR', { maximumFractionDigits: 0 })} kWh/ano): sem perfil, esse consumo não entra na simulação.`, 'warning')
   }
   if (result?.scenarios && result.scenarios.pvBess.annualSavings < result.scenarios.pvOnly.annualSavings - 0.01) add('battery-increases-bill', 'battery', 'A bateria aumenta a fatura neste cenário; revise potência, estratégia e janela de operação.', 'warning', 'arbitrageStrategy')
+  // REN ANEEL 1.000/2021: a ponta tem 3 horas consecutivas (item 11b, M3).
+  if (tariff.enabled) {
+    const peakLength = (((tariff.peakHours.end - tariff.peakHours.start) % 24) + 24) % 24
+    if (Math.abs(peakLength - 3) > 1e-9) add('peak-not-3h', 'tariff', `Horário de ponta com ${fmtNum(peakLength, 1)} h. Pela REN ANEEL 1.000/2021 a ponta tem 3 horas consecutivas, definidas pela distribuidora.`, 'info', 'peakHours')
+  }
   if (bessOn && battery.arbitrageEnabled && !tariff.enabled) add('arbitrage-without-tariff', 'battery', 'Arbitragem ligada sem tarifa: sem horário de ponta, a bateria opera em autoconsumo.', 'info', 'arbitrageEnabled')
   // Injeção na rede (item 5).
   if (tariff.gridMode === 'net-metering' && inputs.analysisMode !== 'load-only') {

@@ -1,5 +1,9 @@
 import type { ConsumptionProfile, DayInfo, TariffConfig, Weekday } from './grid-zero-types'
 
+// REN ANEEL 1.000/2021, art. 2º, XXXVIII, "a" (redação da REN 1.101/2024): a ponta tem 3 horas diárias consecutivas,
+// definidas pela distribuidora, e não se aplica aos sábados, domingos, terça-feira de Carnaval, Sexta-feira da Paixão,
+// Corpus Christi e aos feriados nacionais desta lista. O 20/11 entrou na lista com a REN 1.101/2024 (feriado nacional
+// pela Lei 14.759/2023), por isso só conta a partir de 2024 (item 11b, M3).
 const FIXED_HOLIDAYS: Record<string, string> = {
   '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho',
   '09-07': 'Independência do Brasil', '10-12': 'Nossa Senhora Aparecida', '11-02': 'Finados',
@@ -17,21 +21,22 @@ function easterDate(year: number): Date {
 }
 
 function dateKey(date: Date): string { return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
+const fixedHoliday = (key: string, year: number) => key === '11-20' && year < 2024 ? undefined : FIXED_HOLIDAYS[key]
 
 export function buildYear(year: number, tariff: TariffConfig, consumption: ConsumptionProfile): DayInfo[] {
+  // Os três dias móveis da ANEEL valem sempre (antes dependiam de uma chave desligada por padrão, e a chave ligada
+  // tirava também a segunda de Carnaval, que a ANEEL não tira). tariff.includeMovableHolidays não é mais lido.
   const movable = new Map<string, string>()
-  if (tariff.includeMovableHolidays ?? false) {
-    const easter = easterDate(year)
-    const add = (offset: number, name: string) => { const date = new Date(easter); date.setDate(date.getDate() + offset); movable.set(dateKey(date), `${name} (conferir com a distribuidora)`) }
-    add(-48, 'Carnaval'); add(-47, 'Carnaval'); add(-2, 'Sexta-feira Santa'); add(60, 'Corpus Christi')
-  }
+  const easter = easterDate(year)
+  const add = (offset: number, name: string) => { const date = new Date(easter); date.setDate(date.getDate() + offset); movable.set(dateKey(date), name) }
+  add(-47, 'Terça-feira de Carnaval'); add(-2, 'Sexta-feira da Paixão'); add(60, 'Corpus Christi')
   const custom = new Set(tariff.holidays ?? [])
   const all: DayInfo[] = []
   const fixedUseCount = Array(12).fill(0) as number[]
   const count = new Date(year, 11, 31).getDate() === 31 && new Date(year, 1, 29).getMonth() === 1 ? 366 : 365
   for (let offset = 0; offset < count; offset++) {
     const date = new Date(year, 0, 1 + offset), weekday = date.getDay() as Weekday, month = date.getMonth()
-    const key = dateKey(date), holidayName = FIXED_HOLIDAYS[key] ?? movable.get(key) ?? (custom.has(key) ? 'Feriado personalizado' : undefined)
+    const key = dateKey(date), holidayName = fixedHoliday(key, year) ?? movable.get(key) ?? (custom.has(key) ? 'Feriado personalizado' : undefined)
     const isHoliday = Boolean(holidayName)
     let isBusinessDay = weekday >= 1 && weekday <= 5 && !isHoliday
     if (isBusinessDay && tariff.businessDaysMode === 'fixed') {

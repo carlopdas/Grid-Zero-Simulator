@@ -55,8 +55,8 @@ export function simulateDay(inputs: SimulationInputs, day: DayInfo, load24: numb
   const firstPeakHour = Array.from({ length: 24 }, (_, h) => h).find(h => tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end))
   let discharged = 0, shortfall = 0, chargedToday = 0
   const hourlyData: HourlySimulationResult[] = []
-  const chargeWindow = Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, battery.chargeWindowStart ?? 21.5, battery.chargeWindowEnd ?? 17.5) && !(tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end)))
-  const dischargeWindow = (hour: number) => inside(hour, battery.dischargeWindowStart ?? 17.5, battery.dischargeWindowEnd ?? 21.5)
+  const chargeWindow = Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, battery.chargeWindowStart ?? 21, battery.chargeWindowEnd ?? 18) && !(tariff.enabled && day.isBusinessDay && inside(h, tariff.peakHours.start, tariff.peakHours.end)))
+  const dischargeWindow = (hour: number) => inside(hour, battery.dischargeWindowStart ?? 18, battery.dischargeWindowEnd ?? 21)
   const target = Math.min(battery.targetSocAtPeakStart ?? 95, maxSoc)
   for (let hour = 0; hour < 24; hour++) {
     const load = day.operates ? Math.max(0, load24[hour] ?? 0) : 0
@@ -230,7 +230,7 @@ export function simulateYear(inputs: SimulationInputs, year = inputs.tariff.refe
     return Array.from({ length: 24 }, (_, hour) => shapeSum > 0 ? total * Math.max(0, shape[hour] ?? 0) / shapeSum : 0)
   }
   // horas da janela de carga nos dias seguintes até o início da próxima ponta
-  const windowHours = (day: DayInfo, before?: number) => Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, inputs.battery.chargeWindowStart ?? 21.5, inputs.battery.chargeWindowEnd ?? 17.5) && !(inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end)) && (before === undefined || h < before)).length
+  const windowHours = (day: DayInfo, before?: number) => Array.from({ length: 24 }, (_, h) => h).filter(h => inside(h, inputs.battery.chargeWindowStart ?? 21, inputs.battery.chargeWindowEnd ?? 18) && !(inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end)) && (before === undefined || h < before)).length
   const peakStartOf = (day: DayInfo) => Array.from({ length: 24 }, (_, h) => h).find(h => inputs.tariff.enabled && day.isBusinessDay && inside(h, inputs.tariff.peakHours.start, inputs.tariff.peakHours.end))
   const peakStarts = calendar.map(peakStartOf)
   const fullWindow = calendar.map((day) => windowHours(day))
