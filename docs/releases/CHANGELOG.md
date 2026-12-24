@@ -1,5 +1,31 @@
 # Histórico de alterações (versão de teste)
 
+## Item 8 do plano: projetos (23/12/2026)
+
+- C7: o projeto salvo no navegador e o arquivo `.gridzero` passaram a guardar a Análise de Investimento
+  (investimento, manutenção, juros, vida útil, reajuste, inflação e trocas). Antes ela se perdia, e o
+  projeto aberto ou o "Novo projeto" ficava com os números do projeto anterior. Agora "Novo projeto" volta
+  aos valores padrão, e um projeto salvo antes deste item abre com os valores padrão e um aviso.
+- C7: abrir ou importar um projeto trocava a biblioteca inteira de baterias personalizadas pela lista do
+  projeto, e um projeto sem a lista apagava todas. Agora as baterias do projeto se juntam às da biblioteca:
+  nada é apagado, e quando o id já existe fica a da biblioteca. Um aviso diz quantas entraram.
+- M7: a importação confere o arquivo antes de trocar a tela (o tipo de cada campo que o motor e as abas
+  leem, como os 24 kW de cada perfil, os 12 fatores dos meses, a irradiância e as tarifas) e simula uma vez;
+  se o arquivo não serve, aparece uma mensagem e a tela fica como estava. Num erro de formato a mensagem diz
+  em que campo está o problema. Um arquivo antigo sem bateria, gerador ou tarifa, ou com campos a menos
+  neles, abre com os valores iniciais do simulador nesses campos e um aviso (antes ficavam os dados que
+  estavam na tela). Se uma simulação falhar com os dados da tela, a tela não fica mais presa em
+  "Processando…": aparece um aviso e ficam os últimos resultados. Se uma aba não conseguir mostrar os dados
+  do projeto, só ela mostra um aviso com "Tentar de novo", e o resto da página continua funcionando.
+- A vida útil do sistema passou a ter teto de 100 anos no fluxo de caixa: uma vida útil enorme, digitada ou
+  vinda de arquivo, travava as abas Resultados e Econômico. O arquivo com vida útil acima de 100 anos é
+  recusado. Os valores iniciais da tela saíram de `dashboard.tsx` para `lib/defaults.ts`, sem mudar
+  nenhum valor, e a conferência do arquivo só é carregada ao exportar ou importar, para não pesar na
+  página.
+- O arquivo exportado passou à versão `3.1` (com `investment`). Regravar um projeto mantém a data de
+  criação, e um projeto com defeito guardado no navegador não impede de listar os outros.
+- Nenhum número do teste de regressão mudou.
+
 ## Item 7 do plano: relatório (23/12/2026)
 
 - C6: o cartão "Dimensionamento BESS" mostrava energia requerida, corrigida, capacidade e potência sempre em
