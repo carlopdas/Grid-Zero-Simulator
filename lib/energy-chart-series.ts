@@ -306,7 +306,7 @@ export interface DaySummary {
   peakDischargeKwh: number | null
   /** Sobra do sol ÷ solar original: corte no Grid Zero, injeção no modo com injeção. */
   surplusPct: number | null
-  surplusLabel: 'Curtailment' | 'Injeção na rede'
+  surplusLabel: 'Sobra cortada' | 'Injeção na rede'
 }
 
 export function daySummary(rows: readonly HourlySimulationResult[], availability: SeriesAvailability): DaySummary {
@@ -319,6 +319,6 @@ export function daySummary(rows: readonly HourlySimulationResult[], availability
     loadFromBatteryPct: availability.battery ? ratio(totals.discharge, totals.load) : null,
     peakDischargeKwh: availability.battery ? rows.reduce((sum, row) => sum + (row.isPeakHour ? row.batteryDischarge : 0), 0) : null,
     surplusPct: solar ? ratio(availability.injection ? totals.gridExport : totals.curtailed, totals.solarOriginal) : null,
-    surplusLabel: availability.injection ? 'Injeção na rede' : 'Curtailment',
+    surplusLabel: availability.injection ? 'Injeção na rede' : 'Sobra cortada',
   }
 }

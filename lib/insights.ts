@@ -228,7 +228,7 @@ export function buildTechnicalNotes(inputs: Pick<SimulationInputs, 'tariff' | 'b
     const inverterKw = generation.inverterAcPowerKw && generation.inverterAcPowerKw > 0 ? generation.inverterAcPowerKw : 0
     notes.push(inverterKw > 0
       ? { id: 'inverter', title: 'Limite do inversor', text: `A geração acima de ${fmtNum(inverterKw)} kW CA, a potência do inversor, é cortada (corte do inversor).` }
-      : { id: 'inverter', title: 'Limite do inversor', text: `Sem a potência CA do inversor, o limite é ${fmtNum(windowClipping, 0)}% da potência instalada (window clipping), ${fmtNum(generation.installedPower * windowClipping / 100)} kW; a geração acima disso é cortada.` })
+      : { id: 'inverter', title: 'Limite do inversor', text: `Sem a potência CA do inversor, o limite é ${fmtNum(windowClipping, 0)}% da potência instalada, ${fmtNum(generation.installedPower * windowClipping / 100)} kW; a geração acima disso é cortada.` })
   }
   if (battery.enabled && analysisMode === 'pv-bess') {
     const strategy = effectiveStrategy(battery, tariff)

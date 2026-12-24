@@ -128,7 +128,7 @@ const fileSchema = z.object({
 
 const FIELD_NAMES: Record<string, string> = {
   consumption: 'consumo', generation: 'geração', battery: 'bateria', generator: 'gerador', tariff: 'tarifa',
-  investment: 'investimento', analysisMode: 'modo de análise', windowClipping: 'limite de geração (window clipping)', weekly: 'perfis da semana',
+  investment: 'investimento', analysisMode: 'modo de análise', windowClipping: 'limite do inversor (window clipping)', weekly: 'perfis da semana',
   profiles: 'perfis', hourly: 'kW por hora', dayAssignment: 'dias da semana', monthlyFactor: 'fatores dos meses',
   monthlyKwh: 'kWh dos meses', monthlyMode: 'modo dos 12 meses', installedPower: 'potência instalada',
   irradiance: 'irradiância', monthlyGeneration: 'geração dos meses', monthlyAverage: 'média mensal da geração',

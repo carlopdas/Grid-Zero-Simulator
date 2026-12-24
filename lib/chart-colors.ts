@@ -2,7 +2,7 @@ export const ENERGY_SERIES = {
   load: { key: 'load', label: 'Carga do cliente', color: 'var(--chart-load)', style: 'solid' },
   solarUseful: { key: 'solarUseful', label: 'Solar útil', color: 'var(--chart-solar)', style: 'solid' },
   solarOriginal: { key: 'solarOriginal', label: 'Solar original', color: 'var(--chart-solar)', style: 'dashed' },
-  curtailed: { key: 'curtailed', label: 'Curtailment', color: 'var(--chart-clipping)', style: 'solid' },
+  curtailed: { key: 'curtailed', label: 'Sobra cortada', color: 'var(--chart-clipping)', style: 'solid' },
   chargeSolar: { key: 'chargeSolar', label: 'Carga bateria solar', color: 'var(--chart-storage)', style: 'solid' },
   chargeGrid: { key: 'chargeGrid', label: 'Carga bateria rede', color: 'var(--chart-grid-charge)', style: 'solid' },
   discharge: { key: 'discharge', label: 'Descarga bateria', color: 'var(--chart-discharge)', style: 'solid' },
