@@ -122,9 +122,9 @@ describe('Análise de Investimento', () => {
   test('tarifa e investimento: números como antes', () => {
     const view = screens({ tariff: true, investment: 80000, battery: true, mode: 'pv-bess' }).investment
     assert.deepEqual(view.gaps, [])
-    assert.match(view.payback, /^\d+\.\d anos$/)
+    assert.match(view.payback, /^\d+,\d anos$/, 'vírgula decimal (item 13e)')
     assert.match(view.irr, /%$/)
-    assert.match(view.npv, /^R\$ -?\d+k$/)
+    assert.match(view.npv, /^R\$ -?\d{1,3}(\.\d{3})*k$/)
     assert.ok(view.viability === 'Viável' || view.viability === 'Inviável')
     assert.equal(view.showChart, true)
     assert.equal(view.notes.length, 0)
