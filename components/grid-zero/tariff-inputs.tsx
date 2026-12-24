@@ -298,6 +298,7 @@ export function TariffInputs({ tariff, onChange, gridExport = 0, months = [] }: 
               />
             </div>
           </div>
+
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2"><Label htmlFor="cipMonthly">CIP (R$/mês)</Label><Input id="cipMonthly" type="number" min={0} value={tariff.cipMonthly ?? 0} onChange={(event) => onChange({ ...tariff, cipMonthly: readNumber(event.target.value) })} /></div>
             <div className="space-y-2"><Label htmlFor="otherFixedMonthly">Outros fixos (R$/mês)</Label><Input id="otherFixedMonthly" type="number" min={0} value={tariff.otherFixedMonthly ?? 0} onChange={(event) => onChange({ ...tariff, otherFixedMonthly: readNumber(event.target.value) })} /></div>
