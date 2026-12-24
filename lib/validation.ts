@@ -21,7 +21,7 @@ export function validateInputs(inputs: SimulationInputs, result?: Partial<YearRe
     const selected = tariff.billReferenceMonth == null ? null : result.months[tariff.billReferenceMonth - 1]
     const estimate = selected?.billBefore.total ?? result.months.reduce((sum, month) => sum + month.billBefore.total, 0) / result.months.length
     const difference = (estimate - tariff.currentMonthlyBill) / tariff.currentMonthlyBill
-    if (Math.abs(difference) > 0.1) add('bill-divergence', 'tariff', `Fatura estimada ${estimate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} diverge ${Math.abs(difference * 100).toFixed(1)}% da informada.`, 'warning', 'currentMonthlyBill')
+    if (Math.abs(difference) > 0.1) add('bill-divergence', 'tariff', `Fatura estimada ${estimate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} diverge ${fmtNum(Math.abs(difference * 100))}% da informada.`, 'warning', 'currentMonthlyBill')
   }
   if (tariff.currentMonthlyBill > 0 && (result?.economic?.savingsCapApplied ?? false)) add('savings-cap', 'tariff', `A trava cortou ${(result?.economic?.savingsCapCut ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês; indica erro nos dados.`, 'error', 'currentMonthlyBill')
   if (result?.gridChargeShortfallKwh && result.gridChargeShortfallKwh > 0.01) add('grid-charge-shortfall', 'battery', `Carga da rede insuficiente: faltaram ${fmtNum(result.gridChargeShortfallKwh)} kWh no ano para chegar ao SOC alvo.`, 'warning', 'arbitrageDailyLimit')
