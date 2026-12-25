@@ -1,5 +1,37 @@
 # Histórico de alterações (versão de teste)
 
+## Item 13f do plano: últimos achados baixos (24/12/2026)
+
+Sexta e última parte do item 13. Nenhuma conta muda; nenhum dos 266 valores da regressão mudou.
+
+- Consumo (achado de desempenho): cada mudança no consumo atualizava o estado duas vezes, porque um `useEffect` do
+  painel refazia o perfil horário sintético que o próprio `onChange` já tinha refeito. Agora a função
+  `withSyntheticProfile` de `lib/simulation-engine.ts` refaz o perfil uma vez, ao mudar o consumo e ao abrir um
+  projeto, e o `useEffect` saiu. O perfil final é o mesmo de antes.
+- Exportação para Excel (aba Simulação): um erro ao gerar a planilha só destravava o botão, sem aviso. Agora aparece
+  "Não foi possível gerar a planilha do Excel. Tente de novo; se o erro continuar, recarregue a página." O endereço
+  do arquivo é liberado um segundo depois do clique (liberar na hora pode cancelar o download em alguns navegadores).
+  O nome do arquivo não perde mais as letras com acento: "Usina São José" vira `gridzero-usina-sao-jose-…xlsx`
+  (antes, `gridzero-usina-s-o-jos--…xlsx`).
+- Números que ainda saíam com ponto, vistos na revisão do 13e: avisos do SOC inicial (aba Bateria e lista de
+  avisos, até duas casas), capacidade da bateria na conta "4 x 5,12 kWh", linha do SOC mínimo no gráfico da bateria
+  (agora "SOC mín. (7,7%)"; com DoD de 92,3% aparecia "7.700000000000003%"), dica do perfil mensal e "Total
+  informado" da aba Tarifas, que dependiam do idioma do navegador. A dica do perfil mensal voltou a mostrar o nome de
+  cada série ao lado do valor (antes só os números, e Importação Rede e Descarga da Bateria têm a mesma cor).
+- SOC mínimo: a comparação ignora a sobra da conta em ponto flutuante (100 − 92,3 dá 7,700000000000003). Antes, um SOC
+  inicial ou uma reserva de arbitragem digitados como 7,7 contavam como abaixo do mínimo efetivo. O motor não muda.
+- Exportar projeto e o relatório em JSON também liberam o endereço do arquivo um segundo depois do clique.
+- Cabeçalho: tudo numa linha só pedia cerca de 1.090 px de conteúdo e não cabia em nenhuma janela abaixo de 1.280 px.
+  Abaixo de 1.024 px saía da tela; de 1.024 a 1.279 px o conteúdo fica limitado a 1.024 px, e o título e o subtítulo
+  se espremiam em várias linhas dentro da barra de 64 px. Agora, abaixo de 1.280 px, título, Simular e tema ficam na primeira linha e o projeto na
+  segunda; a partir de 1.280 px, uma linha só. No celular o campo do nome ocupa o espaço que sobra, o subtítulo some e
+  o botão Simular fica só com o ícone. Os botões que no celular só
+  têm ícone (Salvar, Abrir, Exportar, Importar e Simular) e o campo do nome ganharam nome para leitor de tela, e o
+  botão do tema diz em português o que faz. Conferido pelo código e pela soma das larguras, não numa tela de
+  celular.
+- Já resolvidos antes e só conferidos: o ano de referência segue o da tarifa na aba Consumo (item 6) e na aba Tarifas
+  (item 11b), e salvar um projeto mantém a data de criação (item 8).
+
 ## Item 13e do plano: números com vírgula decimal nas telas (24/12/2026)
 
 Quinta parte do item 13 (resto do achado B2, visto de passagem no item 13c). Só a forma de mostrar os números; o
